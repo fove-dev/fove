@@ -58,6 +58,7 @@ Use Conventional Commits:
 - `feat`
 - `fix`
 - `refactor`
+- `style`
 - `perf`
 - `test`
 - `docs`
