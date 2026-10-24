@@ -30,6 +30,7 @@ local function new(className: string): (Props) -> Instance
         end
 
         Ownership.register(function()
+            
             instance:Destroy()
         end)
 

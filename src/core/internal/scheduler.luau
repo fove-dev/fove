@@ -10,7 +10,6 @@ local queued: { [Callback]: boolean } = {}
 local flushing = false
 local batchDepth = 0
 
-
 local Scheduler = {}
 
 function Scheduler.enqueue(callback: () -> ()): ()
