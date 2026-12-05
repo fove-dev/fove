@@ -241,3 +241,28 @@ test.case("disposed effects do not retain dependencies", function(asserts)
 
     asserts.eq(runs, 2)
 end)
+
+test.case("cleanup does not track dependencies in the active effect", function(asserts)
+
+    local value, setValue = signal(0)
+    local runs = 0
+
+    local dispose = effect(function()
+        onCleanup(function()
+            value()
+        end)
+    end)
+
+    local stop = effect(function()
+        runs += 1
+        dispose()
+    end)
+
+    asserts.eq(runs, 1)
+
+    setValue(1)
+
+    asserts.eq(runs, 1)
+
+    stop()
+end)

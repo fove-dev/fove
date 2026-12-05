@@ -116,3 +116,35 @@ test.case("ownership completes cleanup after errors", function(asserts)
     asserts.eq(successAgain, true)
     asserts.eq(#order, 3)
 end)
+
+test.case("registering cleanup on a disposed owner does not track dependencies", function(asserts)
+
+    local owner = Ownership.create()
+    local value, setValue = signal(0)
+    local runs = 0
+    local cleanups = 0
+
+    Ownership.dispose(owner)
+
+    local stop = Fove.effect(function()
+
+        runs += 1
+
+        Ownership.run(owner, function()
+            Ownership.register(function()
+                value()
+                cleanups += 1
+            end)
+        end)
+    end)
+
+    asserts.eq(runs, 1)
+    asserts.eq(cleanups, 1)
+
+    setValue(1)
+
+    asserts.eq(runs, 1)
+    asserts.eq(cleanups, 1)
+
+    stop()
+end)
