@@ -21,18 +21,18 @@ local function signal<T>(initialValue: T): (()->T, (T)->())
     end
 
     local function set(newValue: T): ()
-        
+
         if value == newValue then return end
         value = newValue
 
         Scheduler.beginBatch()
 
         local success, err = pcall(Graph.notify, source)
-        Scheduler.endBatch()
+        local flushSuccess, flushErr = pcall(Scheduler.endBatch)
 
-        if success then return end
-        
-        error(err, 0)
+        if success and flushSuccess then return end
+
+        error(if not success then err else flushErr, 0)
     end
 
     return get, set

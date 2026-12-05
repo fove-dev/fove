@@ -119,3 +119,28 @@ test.case("batched diamond graph updates effects only once", function(asserts)
 	asserts.eq(runs, 2)
 	asserts.eq(value, 20)
 end)
+
+test.case("batch preserves callback errors when flushing fails", function(asserts)
+
+    local value, setValue = signal(0)
+
+    effect(function()
+        if value() == 0 then return end
+
+        error("flush failed")
+    end)
+
+    local success, err = pcall(function()
+        batch(function()
+            setValue(1)
+            error("batch failed")
+        end)
+    end)
+
+    asserts.eq(success, false)
+
+    asserts.eq(
+        string.find(tostring(err), "batch failed", 1, true) ~= nil,
+        true
+    )
+end)
