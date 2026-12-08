@@ -1,7 +1,6 @@
 --!strict
 
 local Ownership = require(`../core/internal/ownership`)
-local Context = require(`./internal/context`)
 
 type Props = { [string]: unknown }
 
@@ -21,7 +20,10 @@ local function new(className: string): (Props) -> Instance
                 writable[property] = value
             end
 
-            writable.Parent = props.Parent or Context.getParent()
+            local parent = props.Parent
+            if parent == nil then return end
+
+            writable.Parent = parent
         end)
 
         if not success then

@@ -1,15 +1,61 @@
 --!strict
 
 local Ownership = require(`../core/internal/ownership`)
-local Context = require(`./internal/context`)
 
 export type Root = {
 	destroy: (self: Root) -> (),
 }
 
-local function mount(target: Instance, callback: () -> ()): Root
+type Children = Instance | { Instance }
+
+const INVALID_RETURN = "mount callback must return an Instance, an array of Instances or nil"
+
+local function collect(child: unknown, attached: { Instance }): ()
+
+	if typeof(child) ~= 'Instance' then error(INVALID_RETURN, 0) end
+	if child.Parent ~= nil then error(`mount cannot attach {child:GetFullName()} because it already has a Parent`, 0) end
+
+	table.insert(attached, child)
+end
+
+local function attach(target: Instance, children: unknown, extra: unknown, attached: { Instance }): ()
+
+	if extra ~= nil then error(INVALID_RETURN, 0) end
+	if children == nil then return end
+
+	if type(children) == 'table' then
+		for _,child in children do collect(child, attached) end
+	else
+		collect(children, attached)
+	end
+
+	for _, instance in attached do
+
+		instance.Parent = target
+	end
+end
+
+local function detach(target: Instance, attached: { Instance }): ()
+
+	for index = #attached, 1, -1 do
+
+		local instance = attached[index]
+		if instance.Parent ~= target then continue end
+
+		instance.Parent = nil
+	end
+
+	table.clear(attached)
+end
+
+local function mount(target: Instance, callback: () -> ...Children?): Root
 	
 	local owner = Ownership.create()
+	local attached: { Instance } = {}
+
+	local children: unknown = nil
+	local extra: unknown = nil
+
 	local root = {}:: Root
 
 	function root:destroy(): ()
@@ -17,11 +63,18 @@ local function mount(target: Instance, callback: () -> ()): Root
 		Ownership.dispose(owner)
 	end
 
-	local previous = Context.setParent(target)
-	local success, err = pcall(Ownership.run, owner, callback)
+	local success, err = pcall(Ownership.run, owner, function()
 
-	Context.setParent(previous)
+		-- Registered first so it runs last: owned instances are destroyed before external ones are detached.
+		Ownership.register(function()
 
+			detach(target, attached)
+		end)
+
+		children, extra = callback()
+	end)
+
+	if success then success, err = pcall(attach, target, children, extra, attached) end
 	if success then return root end
 
 	pcall(Ownership.dispose, owner)
