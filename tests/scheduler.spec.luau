@@ -77,7 +77,6 @@ test.case("scheduler detects infinite reactive updates", function(asserts)
 
 			runs += 1
 
-			-- prevents from crashing if the protection fails
 			if runs > 2000 then error("test safety limit reached") end
 
 			setCount(current + 1)
