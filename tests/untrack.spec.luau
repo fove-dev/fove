@@ -10,7 +10,7 @@ local signal = Fove.signal
 
 
 test.case("untrack prevents dependency tracking", function(asserts)
-	
+
 	local tracked, setTracked = signal(0)
 	local untracked, setUntracked = signal(0)
 
@@ -36,7 +36,7 @@ test.case("untrack prevents dependency tracking", function(asserts)
 end)
 
 test.case("untrack restores tracking after errors", function(asserts)
-	
+
 	local value, setValue = signal(0)
 
 	local runs = 0
@@ -80,7 +80,7 @@ test.case("untrack preserves ownership context", function(asserts)
 end)
 
 test.case("untrack preserves multiple return values", function(asserts)
-	
+
 	local first, second, third = untrack(function() return 10, nil, "Fove" end)
 
 	asserts.eq(first, 10)

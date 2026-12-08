@@ -10,7 +10,7 @@ type Source = Types.Source
 type Observer = Types.Observer
 
 test.case("graph tracks dependencies", function(asserts)
-	
+
 	local source: Source = {
 		subscribers = {},
 	}
@@ -31,7 +31,7 @@ test.case("graph tracks dependencies", function(asserts)
 end)
 
 test.case("graph ignores reads without an active observer", function(asserts)
-	
+
 	local source: Source = {
 		subscribers = {},
 	}
@@ -48,7 +48,7 @@ test.case("graph ignores reads without an active observer", function(asserts)
 end)
 
 test.case("graph does not duplicate dependencies", function(asserts)
-	
+
 	local source: Source = {
 		subscribers = {},
 	}

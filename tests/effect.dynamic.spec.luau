@@ -7,7 +7,7 @@ local signal = Fove.signal
 local effect = Fove.effect
 
 test.case("effect tracks dynamic dependencies", function(asserts)
-	
+
 	local enabled, setEnabled = signal(true)
 	local a, setA = signal(1)
 	local b, setB = signal(2)
@@ -16,7 +16,7 @@ test.case("effect tracks dynamic dependencies", function(asserts)
 	local value = 0
 
 	effect(function()
-		
+
 		runs += 1
 
 		if enabled() then
@@ -51,7 +51,7 @@ test.case("effect tracks dynamic dependencies", function(asserts)
 end)
 
 test.case("effect can resubscribe to previous dependencies", function(asserts)
-	
+
 	local enabled, setEnabled = signal(true)
 	local a, setA = signal(1)
 	local b, setB = signal(2)
@@ -88,14 +88,14 @@ test.case("effect can resubscribe to previous dependencies", function(asserts)
 end)
 
 test.case("failed effect reruns remove partial dependencies", function(asserts)
-	
+
 	local trigger, setTrigger = signal(false)
 	local value, setValue = signal(0)
 
 	local runs = 0
 
 	effect(function()
-		
+
 		runs += 1
 
 		if not trigger() then return end

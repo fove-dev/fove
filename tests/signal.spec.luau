@@ -6,14 +6,14 @@ local Fove = require(`../src`)
 local signal = Fove.signal
 
 test.case("signal stores its initial value", function(asserts)
-	
+
 	local value = signal(10)
 
 	asserts.eq(value(), 10)
 end)
 
 test.case("signal updates its value", function(asserts)
-	
+
 	local value, setValue = signal(10)
 
 	setValue(20)
@@ -22,7 +22,7 @@ test.case("signal updates its value", function(asserts)
 end)
 
 test.case("signal supports booleans", function(asserts)
-	
+
 	local value, setValue = signal(false)
 
 	asserts.eq(value(), false)
@@ -32,7 +32,7 @@ test.case("signal supports booleans", function(asserts)
 end)
 
 test.case("signal supports tables", function(asserts)
-	
+
 	local initial = {
 		name = "Fove",
 	}
@@ -51,7 +51,7 @@ test.case("signal supports tables", function(asserts)
 end)
 
 test.case("signal supports optional values", function(asserts)
-	
+
 	type User = {
 		name: string,
 	}

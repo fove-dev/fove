@@ -10,7 +10,7 @@ type Observer = Types.Observer
 type ComputedNode = Source & Observer
 
 local function computed<T>(callback: () -> T): () -> T
-	
+
 	local dirty = true
 	local value: T? = nil
 	local disposed: boolean = false
@@ -19,7 +19,7 @@ local function computed<T>(callback: () -> T): () -> T
 	local node: ComputedNode
 
 	local function invalidate(): ()
-		
+
 		if dirty then return end
 
 		dirty = true
@@ -33,17 +33,17 @@ local function computed<T>(callback: () -> T): () -> T
 	}
 
 	local function dispose(): ()
-		
+
 		if disposed then return end
 
 		disposed = true
 		Graph.detach(node)
 	end
-	
+
 	Ownership.register(dispose)
 
 	local function recompute(): T
-		
+
 		Graph.detach(node)
 
 		evaluating = true

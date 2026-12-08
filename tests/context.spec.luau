@@ -8,7 +8,7 @@ local Types = require(`../src/core/internal/types`)
 type Observer = Types.Observer
 
 test.case("context restores the previous observer", function(asserts)
-	
+
 	local first: Observer = {
 		dependencies = {},
 		invalidate = function() end,

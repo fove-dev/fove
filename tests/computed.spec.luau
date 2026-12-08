@@ -7,7 +7,7 @@ local computed = Fove.computed
 local signal = Fove.signal
 
 test.case("computed is lazy", function(asserts)
-	
+
 	local runs = 0
 
 	local value = computed(function() runs += 1; return 10 end)
@@ -18,7 +18,7 @@ test.case("computed is lazy", function(asserts)
 end)
 
 test.case("computed caches its value", function(asserts)
-	
+
 	local runs = 0
 
 	local value = computed(function() runs += 1; return 10 end)
@@ -31,7 +31,7 @@ test.case("computed caches its value", function(asserts)
 end)
 
 test.case("computed recomputes lazily after dependency changes", function(asserts)
-	
+
 	local value, setValue = signal(10)
 	local runs = 0
 
@@ -48,7 +48,7 @@ test.case("computed recomputes lazily after dependency changes", function(assert
 end)
 
 test.case("computed values can depend on other computed values", function(asserts)
-	
+
 	local value, setValue = signal(2)
 
 	local doubled = computed(function() return value()*2 end)
@@ -62,7 +62,7 @@ test.case("computed values can depend on other computed values", function(assert
 end)
 
 test.case("computed tracks dynamic dependencies", function(asserts)
-	
+
 	local enabled, setEnabled = signal(true)
 	local a, setA = signal(1)
 	local b, setB = signal(2)
@@ -97,7 +97,7 @@ test.case("computed tracks dynamic dependencies", function(asserts)
 end)
 
 test.case("computed supports optional values", function(asserts)
-	
+
 	local enabled, setEnabled = signal(false)
 
 	local value = computed(function(): number?
@@ -142,7 +142,7 @@ test.case("computed can retry after errors", function(asserts)
 end)
 
 test.case("computed stays lazy across multiple invalidations", function(asserts)
-	
+
 	local a, setA = signal(1)
 	local b, setB = signal(2)
 
@@ -162,51 +162,51 @@ test.case("computed stays lazy across multiple invalidations", function(asserts)
 end)
 
 test.case("computed detects direct circular dependencies", function(asserts)
-    
+
 	local recursive: (() -> number)? = nil
 
-    recursive = computed(function() return assert(recursive, "computed is nil")() + 1 end)
+	recursive = computed(function() return assert(recursive, "computed is nil")() + 1 end)
 
-    local value = assert(recursive, "computed is nil")
-    local success, err = pcall(value)
+	local value = assert(recursive, "computed is nil")
+	local success, err = pcall(value)
 
-    asserts.eq(success, false)
-    asserts.eq(string.find(tostring(err), "circular computed dependency", 1, true) ~= nil, true)
+	asserts.eq(success, false)
+	asserts.eq(string.find(tostring(err), "circular computed dependency", 1, true) ~= nil, true)
 end)
 
 test.case("computed detects indirect circular dependencies", function(asserts)
-    
+
 	local a: (() -> number)? = nil
-    local b: (() -> number)? = nil
+	local b: (() -> number)? = nil
 
-    a = computed(function() return assert(b, "computed B is nil")() + 1 end)
-    b = computed(function() return assert(a, "computed A is nil")() + 1 end)
+	a = computed(function() return assert(b, "computed B is nil")() + 1 end)
+	b = computed(function() return assert(a, "computed A is nil")() + 1 end)
 
-    local value = assert(a, "computed A is nil")
-    local success, err = pcall(value)
+	local value = assert(a, "computed A is nil")
+	local success, err = pcall(value)
 
-    asserts.eq(success, false)
-    asserts.eq(string.find(tostring(err), "circular computed dependency", 1, true) ~= nil, true)
+	asserts.eq(success, false)
+	asserts.eq(string.find(tostring(err), "circular computed dependency", 1, true) ~= nil, true)
 end)
 
 test.case("computed recovers after circular dependency errors", function(asserts)
-    
+
 	local circular, setCircular = signal(true)
-    local recursive: (() -> number)? = nil
+	local recursive: (() -> number)? = nil
 
-    recursive = computed(function()
-        if circular() then return assert(recursive, "computed is nil")() + 1 end
+	recursive = computed(function()
+		if circular() then return assert(recursive, "computed is nil")() + 1 end
 
-        return 42
-    end)
+		return 42
+	end)
 
-    local value = assert(recursive, "computed is nil")
+	local value = assert(recursive, "computed is nil")
 
-    local success = pcall(value)
-    asserts.eq(success, false)
+	local success = pcall(value)
+	asserts.eq(success, false)
 
-    setCircular(false)
+	setCircular(false)
 
-    asserts.eq(value(), 42)
-    asserts.eq(value(), 42)
+	asserts.eq(value(), 42)
+	asserts.eq(value(), 42)
 end)

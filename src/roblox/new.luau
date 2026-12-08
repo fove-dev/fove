@@ -5,38 +5,38 @@ local Ownership = require(`../core/internal/ownership`)
 type Props = { [string]: unknown }
 
 local function new(className: string): (Props) -> Instance
-    return function(props: Props): Instance
+	return function(props: Props): Instance
 
-        local instance = Instance.new(className)
-        local writable = instance:: any
+		local instance = Instance.new(className)
+		local writable = instance:: any
 
-        local success, err = pcall(function()
+		local success, err = pcall(function()
 
-            for property, value in props do
-                
-                if property == "Parent" then continue end
+			for property, value in props do
 
-                writable[property] = value
-            end
+				if property == "Parent" then continue end
 
-            local parent = props.Parent
-            if parent == nil then return end
+				writable[property] = value
+			end
 
-            writable.Parent = parent
-        end)
+			local parent = props.Parent
+			if parent == nil then return end
 
-        if not success then
-            pcall(instance.Destroy, instance)
-            error(err, 0)
-        end
+			writable.Parent = parent
+		end)
 
-        Ownership.register(function()
-            
-            instance:Destroy()
-        end)
+		if not success then
+			pcall(instance.Destroy, instance)
+			error(err, 0)
+		end
 
-        return instance
-    end
+		Ownership.register(function()
+
+			instance:Destroy()
+		end)
+
+		return instance
+	end
 end
 
 return new

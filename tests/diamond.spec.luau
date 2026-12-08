@@ -8,7 +8,7 @@ local signal = Fove.signal
 local effect = Fove.effect
 
 test.case("diamond graph updates effects only once", function(asserts)
-	
+
 	local a, setA = signal(1)
 
 	local b = computed(function() return a()*2 end)
@@ -30,9 +30,9 @@ test.case("diamond graph updates effects only once", function(asserts)
 end)
 
 test.case("diamond graph never exposes intermediate values", function(asserts)
-	
+
 	local a, setA = signal(1)
-	
+
 	local b = computed(function() return a()*10 end)
 	local c = computed(function() return a()*100 end)
 	local d = computed(function() return b() + c() end)

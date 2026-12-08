@@ -3,7 +3,7 @@
 local Scheduler = require(`./internal/scheduler`)
 
 local function batch(callback: () -> ()): ()
-	
+
 	Scheduler.beginBatch()
 
 	local success, err = pcall(callback)

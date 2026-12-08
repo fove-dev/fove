@@ -7,14 +7,14 @@ local Types = require(`./internal/types`)
 type Source = Types.Source
 
 local function signal<T>(initialValue: T): (()->T, (T)->()) 
-	
+
 	local value = initialValue
 	local source: Source = {
 		subscribers = {},
 	}
 
 	local function get(): T
-        
+
 		Graph.track(source)
 
 		return value

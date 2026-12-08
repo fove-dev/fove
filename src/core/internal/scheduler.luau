@@ -13,7 +13,7 @@ local batchDepth = 0
 local Scheduler = {}
 
 function Scheduler.enqueue(callback: () -> ()): ()
-	
+
 	if queued[callback] then return end
 
 	queued[callback] = true
@@ -25,7 +25,7 @@ function Scheduler.enqueue(callback: () -> ()): ()
 end
 
 function Scheduler.flush(): ()
-	
+
 	if flushing or batchDepth > 0 then return end
 	flushing = true
 
@@ -34,7 +34,7 @@ function Scheduler.flush(): ()
 	local index = 1
 
 	while index <= #queue do
-		
+
 		local callback = queue[index]
 		queued[callback] = nil
 
@@ -73,7 +73,7 @@ function Scheduler.beginBatch(): ()
 end
 
 function Scheduler.endBatch(): ()
-	
+
 	if batchDepth == 0 then error("cannot end a batch that was not started", 2) end
 	batchDepth -= 1
 

@@ -9,7 +9,7 @@ local signal = Fove.signal
 local effect = Fove.effect
 
 test.case("effect runs immediately", function(asserts)
-	
+
 	local runs = 0
 
 	effect(function() runs += 1 end)
@@ -18,7 +18,7 @@ test.case("effect runs immediately", function(asserts)
 end)
 
 test.case("effect reacts to signal updates", function(asserts)
-	
+
 	local value, setValue = signal(0)
 	local observed = -1
 
@@ -32,7 +32,7 @@ test.case("effect reacts to signal updates", function(asserts)
 end)
 
 test.case("effect ignores unrelated signals", function(asserts)
-	
+
 	local first, setFirst = signal(0)
 	local _,setSecond = signal(0)
 
@@ -52,7 +52,7 @@ test.case("effect ignores unrelated signals", function(asserts)
 end)
 
 test.case("effect does not rerun when signal value is unchanged", function(asserts)
-	
+
 	local value, setValue = signal(10)
 
 	local runs = 0
@@ -67,7 +67,7 @@ test.case("effect does not rerun when signal value is unchanged", function(asser
 end)
 
 test.case("effect tracks multiple signals", function(asserts)
-	
+
 	local a, setA = signal(1)
 	local b, setB = signal(2)
 

@@ -107,7 +107,7 @@ case("instances are not parented while the callback runs", function()
 end)
 
 case("destroying a root destroys owned instances and preserves the target", function()
-	
+
 	local container, target = createTarget()
 	local root = mount(target, function()
 
@@ -271,7 +271,7 @@ case("parenting failures preserve the original error when rollback fails", funct
 end)
 
 case("external instances are attached and detached but never destroyed", function()
-	
+
 	local container, target = createTarget()
 	local external = Instance.new('Frame')
 
@@ -289,7 +289,7 @@ case("external instances are attached and detached but never destroyed", functio
 end)
 
 case("external instances moved after mounting are left in place", function()
-	
+
 	local container, target = createTarget()
 	local external = Instance.new('Frame')
 	local elsewhere = Instance.new('Folder')

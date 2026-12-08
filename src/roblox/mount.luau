@@ -49,7 +49,7 @@ local function detach(target: Instance, attached: { Instance }): ()
 end
 
 local function mount(target: Instance, callback: () -> ...Children?): Root
-	
+
 	local owner = Ownership.create()
 	local attached: { Instance } = {}
 

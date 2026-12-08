@@ -10,13 +10,13 @@ type Observer = Types.Observer
 type Owner = Types.Owner
 
 local function effect(callback: () -> ()): () -> ()
-	
+
 	local disposed = false
 	local runOwner: Owner? = nil
 	local observer: Observer? = nil
 
 	local function disposeRunOwner(): ()
-		
+
 		local owner = runOwner
 		if owner == nil then return end
 
@@ -63,7 +63,7 @@ local function effect(callback: () -> ()): () -> ()
 	}
 
 	local function dispose(): ()
-		
+
 		if disposed then return end
 		disposed = true
 

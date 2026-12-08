@@ -29,7 +29,7 @@ function Context.getObserver(): Observer?
 end
 
 function Context.setObserver(observer: Observer?): Observer?
-	
+
 	local previous = activeObserver
 	activeObserver = observer
 

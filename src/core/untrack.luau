@@ -5,7 +5,7 @@ local Context = require(`./internal/context`)
 type Untrack = <R...>(callback: () -> R...) -> R...
 
 local function untrack(callback: () -> ...any): ...any
-	
+
 	local previous = Context.setObserver(nil)
 	local results = table.pack(pcall(callback))
 

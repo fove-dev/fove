@@ -96,19 +96,19 @@ end)
 
 test.case("batch preserves callback errors when flushing fails", function(asserts)
 
-    local value, setValue = signal(0)
+	local value, setValue = signal(0)
 
-    effect(function()
+	effect(function()
 		if value() == 0 then return end
 
-        error("flush failed")
-    end)
+		error("flush failed")
+	end)
 
-    local success, err = pcall(function()
+	local success, err = pcall(function()
 
-        batch(function() setValue(1); error("batch failed") end)
-    end)
+		batch(function() setValue(1); error("batch failed") end)
+	end)
 
-    asserts.eq(success, false)
-    asserts.eq(string.find(tostring(err), "batch failed", 1, true) ~= nil, true)
+	asserts.eq(success, false)
+	asserts.eq(string.find(tostring(err), "batch failed", 1, true) ~= nil, true)
 end)

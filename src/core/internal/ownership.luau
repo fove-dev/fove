@@ -10,7 +10,7 @@ type Owner = Types.Owner
 local Ownership = {}
 
 function Ownership.create(): Owner
-	
+
 	return {
 		disposables = {},
 		disposed = false,
@@ -55,7 +55,7 @@ function Ownership.dispose(owner: Owner): ()
 end
 
 function Ownership.run(owner: Owner, callback: ()->()): ()
-	
+
 	local previous = Context.setOwner(owner)
 	local success, result = pcall(callback)
 
