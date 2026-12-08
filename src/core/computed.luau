@@ -11,7 +11,7 @@ type ComputedNode = Source & Observer
 
 local function computed<T>(callback: () -> T): () -> T
 	
-    local dirty = true
+	local dirty = true
 	local value: T? = nil
 	local disposed: boolean = false
 	local evaluating: boolean = false
@@ -20,7 +20,7 @@ local function computed<T>(callback: () -> T): () -> T
 
 	local function invalidate(): ()
 		
-        if dirty then return end
+		if dirty then return end
 
 		dirty = true
 		Graph.notify(node)
@@ -31,11 +31,11 @@ local function computed<T>(callback: () -> T): () -> T
 		dependencies = {},
 		invalidate = invalidate,
 	}
-	
+
 	local function dispose(): ()
 		
 		if disposed then return end
-		
+
 		disposed = true
 		Graph.detach(node)
 	end
@@ -44,7 +44,7 @@ local function computed<T>(callback: () -> T): () -> T
 
 	local function recompute(): T
 		
-        Graph.detach(node)
+		Graph.detach(node)
 
 		evaluating = true
 
@@ -70,7 +70,7 @@ local function computed<T>(callback: () -> T): () -> T
 		if disposed then error("cannot read a disposed computed", 2) end
 		if evaluating then error("circular computed dependency detected", 2) end
 
-        Graph.track(node)
+		Graph.track(node)
 		if dirty then return recompute() end
 
 		return value:: T

@@ -29,7 +29,7 @@ local function attach(target: Instance, children: unknown, extra: unknown, attac
 		collect(children, attached)
 	end
 
-	for _, instance in attached do
+	for _,instance in attached do
 
 		instance.Parent = target
 	end

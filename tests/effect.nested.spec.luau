@@ -8,6 +8,7 @@ local signal = Fove.signal
 local effect = Fove.effect
 
 test.case("nested effects are disposed before parent reruns", function(asserts)
+	
 	local outer, setOuter = signal(0)
 	local inner, setInner = signal(0)
 
@@ -16,12 +17,10 @@ test.case("nested effects are disposed before parent reruns", function(asserts)
 
 	effect(function()
 		outer()
+		
 		outerRuns += 1
 
-		effect(function()
-			inner()
-			innerRuns += 1
-		end)
+		effect(function() inner(); innerRuns += 1 end)
 	end)
 
 	asserts.eq(outerRuns, 1)
@@ -44,18 +43,16 @@ test.case("nested effects are disposed before parent reruns", function(asserts)
 end)
 
 test.case("nested effects are removed when their branch disappears", function(asserts)
+	
 	local enabled, setEnabled = signal(true)
 	local value, setValue = signal(0)
 
 	local runs = 0
 
 	effect(function()
-		if enabled() then
-			effect(function()
-				value()
-				runs += 1
-			end)
-		end
+		if not enabled() then return end
+
+		effect(function() value(); runs += 1 end)
 	end)
 
 	asserts.eq(runs, 1)
@@ -71,17 +68,18 @@ test.case("nested effects are removed when their branch disappears", function(as
 end)
 
 test.case("nested effect cleanup runs when parent reruns", function(asserts)
+	
 	local value, setValue = signal(0)
 
 	local cleanups = 0
 
 	effect(function()
+
 		value()
 
 		effect(function()
-			onCleanup(function()
-				cleanups += 1
-			end)
+
+			onCleanup(function() cleanups += 1 end)
 		end)
 	end)
 

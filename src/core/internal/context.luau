@@ -11,29 +11,29 @@ local activeOwner: Owner? = nil
 local Context = {}
 
 function Context.getOwner(): Owner?
-    
-    return activeOwner
+
+	return activeOwner
 end
 
 function Context.setOwner(owner: Owner?): Owner?
-    
-    local previous = activeOwner
-    activeOwner = owner
 
-    return previous
+	local previous = activeOwner
+	activeOwner = owner
+
+	return previous
 end
 
 function Context.getObserver(): Observer?
-    
-    return activeObserver
+
+	return activeObserver
 end
 
 function Context.setObserver(observer: Observer?): Observer?
-    
-    local previous = activeObserver
-    activeObserver = observer
+	
+	local previous = activeObserver
+	activeObserver = observer
 
-    return previous
+	return previous
 end
 
 return Context

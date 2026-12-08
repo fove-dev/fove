@@ -29,7 +29,6 @@ end
 local function isDestroyed(instance: Instance): boolean
 
 	local probe = Instance.new('Folder')
-
 	local success = pcall(function()
 
 		instance.Parent = probe
@@ -44,7 +43,6 @@ end
 case("mount attaches a single returned instance to the target", function()
 
 	local container, target = createTarget()
-
 	local root = mount(target, function()
 
 		return new 'Frame' {}
@@ -60,9 +58,7 @@ end)
 case("mount attaches multiple returned instances in order", function()
 
 	local container, target = createTarget()
-
 	local root = mount(target, function()
-
 		return {
 			new 'Frame' {},
 			new 'TextLabel' {},
@@ -82,7 +78,6 @@ end)
 case("mount without a return value attaches nothing", function()
 
 	local container, target = createTarget()
-
 	local root = mount(target, function() end)
 
 	assert(#target:GetChildren() == 0, "nothing should be attached")
@@ -94,7 +89,6 @@ end)
 case("instances are not parented while the callback runs", function()
 
 	local container, target = createTarget()
-
 	local root = mount(target, function()
 
 		local frame = new 'Frame' {}
@@ -113,9 +107,8 @@ case("instances are not parented while the callback runs", function()
 end)
 
 case("destroying a root destroys owned instances and preserves the target", function()
-
+	
 	local container, target = createTarget()
-
 	local root = mount(target, function()
 
 		return new 'Frame' {}
@@ -135,7 +128,6 @@ end)
 case("destroying a root remains idempotent", function()
 
 	local container, target = createTarget()
-
 	local root = mount(target, function()
 
 		return new 'Frame' {}
@@ -154,7 +146,6 @@ end)
 case("multiple roots on the same target remain independent", function()
 
 	local container, target = createTarget()
-
 	local first = mount(target, function()
 
 		return new 'Frame' { Name = "First" }
@@ -181,7 +172,6 @@ case("explicit Parent is respected and owned by the root", function()
 
 	local container, target = createTarget()
 	local holder = Instance.new('Folder')
-
 	local root = mount(target, function()
 
 		new 'Frame' { Parent = holder }
@@ -243,13 +233,12 @@ end)
 case("parenting failures roll back attached instances", function()
 
 	local container, target = createTarget()
-	local external = Instance.new("Folder")
+	local external = Instance.new('Folder')
 
 	-- The container is an ancestor of the target, so attaching it fails natively.
 	local success = pcall(mount, target, function()
-
 		return {
-			new "Frame" {},
+			new 'Frame' {},
 			external,
 			container,
 		}
@@ -270,11 +259,7 @@ case("parenting failures preserve the original error when rollback fails", funct
 	local container, target = createTarget()
 
 	local success, err = pcall(mount, target, function()
-
-		Fove.onCleanup(function()
-
-			error("cleanup failed")
-		end)
+		Fove.onCleanup(function() error("cleanup failed") end)
 
 		return container
 	end)
@@ -290,9 +275,7 @@ case("external instances are attached and detached but never destroyed", functio
 	local container, target = createTarget()
 	local external = Instance.new('Frame')
 
-	local root = mount(target, function()
-		return external
-	end)
+	local root = mount(target, function() return external end)
 
 	assert(external.Parent == target, "external instances should be attached")
 
@@ -311,9 +294,7 @@ case("external instances moved after mounting are left in place", function()
 	local external = Instance.new('Frame')
 	local elsewhere = Instance.new('Folder')
 
-	local root = mount(target, function()
-		return external
-	end)
+	local root = mount(target, function() return external end)
 
 	external.Parent = elsewhere
 

@@ -1,17 +1,17 @@
 --!strict
 
 export type Source = {
-    subscribers: { [Observer]: boolean },
+	subscribers: { [Observer]: boolean },
 }
 
 export type Observer = {
-    dependencies: { [Source]: boolean },
-    invalidate: () -> (),
+	dependencies: { [Source]: boolean },
+	invalidate: () -> (),
 }
 
 export type Owner = {
-    disposables: { () -> () },
-    disposed: boolean,
+	disposables: { () -> () },
+	disposed: boolean,
 }
 
 return {}

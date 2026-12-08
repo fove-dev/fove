@@ -7,16 +7,13 @@ local effect = Fove.effect
 local signal = Fove.signal
 
 test.case("scheduler deduplicates queued effects", function(asserts)
-	local a, setA = signal(0)
+	
+    local a, setA = signal(0)
 	local b, setB = signal(0)
 
 	local runs = 0
 
-	effect(function()
-		a()
-		b()
-		runs += 1
-	end)
+	effect(function() a(); b(); runs += 1 end)
 
 	asserts.eq(runs, 1)
 
@@ -27,25 +24,16 @@ test.case("scheduler deduplicates queued effects", function(asserts)
 end)
 
 test.case("scheduler recovers after effect errors", function(asserts)
-	local first, setFirst = signal(0)
+	
+    local first, setFirst = signal(0)
 	local second, setSecond = signal(0)
 
 	local secondRuns = 0
 
-	effect(function()
-		if first() == 1 then
-			error("oops")
-		end
-	end)
+	effect(function() if first() ~= 1 then return end; error("oops") end)
+	effect(function() second(); secondRuns += 1 end)
 
-	effect(function()
-		second()
-		secondRuns += 1
-	end)
-
-	local success = pcall(function()
-		setFirst(1)
-	end)
+	local success = pcall(function() setFirst(1) end)
 
 	asserts.eq(success, false)
 
@@ -55,23 +43,14 @@ test.case("scheduler recovers after effect errors", function(asserts)
 end)
 
 test.case("scheduler continues after callback errors", function(asserts)
+    
     local Scheduler = require(`../src/core/internal/scheduler`)
     local order = {}
 
     Scheduler.beginBatch()
-
-    Scheduler.enqueue(function()
-        table.insert(order, "first")
-    end)
-
-    Scheduler.enqueue(function()
-        table.insert(order, "failing")
-        error("oops")
-    end)
-
-    Scheduler.enqueue(function()
-        table.insert(order, "last")
-    end)
+    Scheduler.enqueue(function() table.insert(order, "first") end)
+    Scheduler.enqueue(function() table.insert(order, "failing"); error("oops") end)
+    Scheduler.enqueue(function() table.insert(order, "last") end)
 
     local success = pcall(Scheduler.endBatch)
 
@@ -82,27 +61,24 @@ test.case("scheduler continues after callback errors", function(asserts)
     asserts.eq(order[3], "last")
 
     local recovered = false
-
-    Scheduler.enqueue(function()
-        recovered = true
-    end)
+    Scheduler.enqueue(function() recovered = true end)
 
     asserts.eq(recovered, true)
 end)
 
 test.case("scheduler detects infinite reactive updates", function(asserts)
+    
     local count, setCount = signal(0)
     local runs = 0
 
     local success, err = pcall(function()
         effect(function()
             local current = count()
+            
             runs += 1
 
             -- prevents from crashing if the protection fails
-            if runs > 2000 then
-                error("test safety limit reached")
-            end
+            if runs > 2000 then error("test safety limit reached") end
 
             setCount(current + 1)
         end)
@@ -114,10 +90,7 @@ test.case("scheduler detects infinite reactive updates", function(asserts)
 	local other, setOther = signal(0)
 	local otherRuns = 0
 
-	effect(function()
-		other()
-		otherRuns += 1
-	end)
+	effect(function() other(); otherRuns += 1 end)
 
 	setOther(1)
 
@@ -126,16 +99,18 @@ test.case("scheduler detects infinite reactive updates", function(asserts)
 end)
 
 test.case("scheduler allows finite reactive updates", function(asserts)
+    
     local count, setCount = signal(0)
     local runs = 0
 
     effect(function()
         local current = count()
+
         runs += 1
 
-        if current < 5 then
-            setCount(current + 1)
-        end
+        if current >= 5 then return end
+
+        setCount(current + 1)
     end)
 
     asserts.eq(count(), 5)

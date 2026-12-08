@@ -10,6 +10,7 @@ local signal = Fove.signal
 
 
 test.case("untrack prevents dependency tracking", function(asserts)
+	
 	local tracked, setTracked = signal(0)
 	local untracked, setUntracked = signal(0)
 
@@ -20,9 +21,7 @@ test.case("untrack prevents dependency tracking", function(asserts)
 
 		tracked()
 
-		untrack(function()
-			return untracked()
-		end)
+		untrack(function() return untracked() end)
 	end)
 
 	asserts.eq(runs, 1)
@@ -37,17 +36,18 @@ test.case("untrack prevents dependency tracking", function(asserts)
 end)
 
 test.case("untrack restores tracking after errors", function(asserts)
+	
 	local value, setValue = signal(0)
 
 	local runs = 0
 
 	effect(function()
+
 		runs += 1
 
 		pcall(function()
-			untrack(function(): ()
-				error("oops")
-			end)
+
+			untrack(function(): () error("oops") end)
 		end)
 
 		value()
@@ -61,13 +61,12 @@ test.case("untrack restores tracking after errors", function(asserts)
 end)
 
 test.case("untrack preserves ownership context", function(asserts)
+
 	local cleaned = false
 
 	local dispose = effect(function()
 		untrack(function()
-			onCleanup(function()
-				cleaned = true
-			end)
+			onCleanup(function() cleaned = true end)
 
 			return nil
 		end)
@@ -81,11 +80,10 @@ test.case("untrack preserves ownership context", function(asserts)
 end)
 
 test.case("untrack preserves multiple return values", function(asserts)
-    local first, second, third = untrack(function()
-        return 10, nil, "Fove"
-    end)
+	
+	local first, second, third = untrack(function() return 10, nil, "Fove" end)
 
-    asserts.eq(first, 10)
-    asserts.eq(second, nil)
-    asserts.eq(third, "Fove")
+	asserts.eq(first, 10)
+	asserts.eq(second, nil)
+	asserts.eq(third, "Fove")
 end)

@@ -9,12 +9,12 @@ type Source = Types.Source
 local Graph = {}
 
 function Graph.track(source: Source): ()
-    
-    local observer = Context.getObserver()
-    if observer == nil then return end
+	
+	local observer = Context.getObserver()
+	if observer == nil then return end
 
-    source.subscribers[observer] = true
-    observer.dependencies[source] = true
+	source.subscribers[observer] = true
+	observer.dependencies[source] = true
 end
 
 function Graph.notify(source: Source): ()
@@ -35,7 +35,7 @@ end
 function Graph.detach(observer: Observer): ()
 
 	for source in observer.dependencies do
-        
+		
 		source.subscribers[observer] = nil
 	end
 

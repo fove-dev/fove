@@ -8,16 +8,15 @@ local signal = Fove.signal
 local effect = Fove.effect
 
 test.case("owners dispose owned effects", function(asserts)
+
 	local owner = Ownership.create()
 
 	local value, setValue = signal(0)
 	local runs = 0
 
 	Ownership.run(owner, function()
-		effect(function()
-			value()
-			runs += 1
-		end)
+
+		effect(function() value(); runs += 1 end)
 	end)
 
 	asserts.eq(runs, 1)

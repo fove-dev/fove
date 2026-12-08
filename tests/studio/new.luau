@@ -45,7 +45,6 @@ case("new destroys the instance and preserves the error when a property fails", 
 	local holder = Instance.new('Folder')
 
 	local success, err = pcall(function()
-
 		new 'Frame' {
 			Parent = holder,
 			NotAProperty = true,

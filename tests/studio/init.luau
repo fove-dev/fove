@@ -15,9 +15,8 @@ return function(): ()
 	local passed = 0
 	local failed = 0
 
-	for _, suite in SUITES do
-		
-		for _, case in suite do
+	for _,suite in SUITES do
+		for _,case in suite do
 
 			local success, err = pcall(case.run)
 			if success then passed += 1; continue end

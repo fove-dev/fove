@@ -10,6 +10,7 @@ type Source = Types.Source
 type Observer = Types.Observer
 
 test.case("graph tracks dependencies", function(asserts)
+	
 	local source: Source = {
 		subscribers = {},
 	}
@@ -30,6 +31,7 @@ test.case("graph tracks dependencies", function(asserts)
 end)
 
 test.case("graph ignores reads without an active observer", function(asserts)
+	
 	local source: Source = {
 		subscribers = {},
 	}
@@ -46,6 +48,7 @@ test.case("graph ignores reads without an active observer", function(asserts)
 end)
 
 test.case("graph does not duplicate dependencies", function(asserts)
+	
 	local source: Source = {
 		subscribers = {},
 	}
@@ -62,15 +65,8 @@ test.case("graph does not duplicate dependencies", function(asserts)
 
 	Context.setObserver(previous)
 
-	local subscriberCount = 0
-	for _ in source.subscribers do
-		subscriberCount += 1
-	end
-
-	local dependencyCount = 0
-	for _ in observer.dependencies do
-		dependencyCount += 1
-	end
+	local subscriberCount = 0; for _ in source.subscribers do subscriberCount += 1 end
+	local dependencyCount = 0; for _ in observer.dependencies do dependencyCount += 1 end
 
 	asserts.eq(1, subscriberCount)
 	asserts.eq(1, dependencyCount)

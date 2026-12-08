@@ -5,7 +5,10 @@
     },
     "[luau]": {
         "editor.defaultFormatter": "JohnnyMorganz.stylua",
-        "editor.formatOnSave": false
+        "editor.detectIndentation": false,
+        "editor.formatOnSave": false,
+        "editor.insertSpaces": false,
+        "editor.tabSize": 4
     },
     "luau-lsp.fflags.enableNewSolver": true,
     "stylua.targetReleaseVersion": "latest",

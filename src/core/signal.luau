@@ -7,35 +7,35 @@ local Types = require(`./internal/types`)
 type Source = Types.Source
 
 local function signal<T>(initialValue: T): (()->T, (T)->()) 
-    
-    local value = initialValue
-    local source: Source = {
-        subscribers = {},
-    }
+	
+	local value = initialValue
+	local source: Source = {
+		subscribers = {},
+	}
 
-    local function get(): T
+	local function get(): T
         
-        Graph.track(source)
+		Graph.track(source)
 
-        return value
-    end
+		return value
+	end
 
-    local function set(newValue: T): ()
+	local function set(newValue: T): ()
 
-        if value == newValue then return end
-        value = newValue
+		if value == newValue then return end
+		value = newValue
 
-        Scheduler.beginBatch()
+		Scheduler.beginBatch()
 
-        local success, err = pcall(Graph.notify, source)
-        local flushSuccess, flushErr = pcall(Scheduler.endBatch)
+		local success, err = pcall(Graph.notify, source)
+		local flushSuccess, flushErr = pcall(Scheduler.endBatch)
 
-        if success and flushSuccess then return end
+		if success and flushSuccess then return end
 
-        error(if not success then err else flushErr, 0)
-    end
+		error(if not success then err else flushErr, 0)
+	end
 
-    return get, set
+	return get, set
 end
 
 return signal

@@ -14,7 +14,7 @@ local Scheduler = {}
 
 function Scheduler.enqueue(callback: () -> ()): ()
 	
-    if queued[callback] then return end
+	if queued[callback] then return end
 
 	queued[callback] = true
 	table.insert(queue, callback)
@@ -26,7 +26,7 @@ end
 
 function Scheduler.flush(): ()
 	
-    if flushing or batchDepth > 0 then return end
+	if flushing or batchDepth > 0 then return end
 	flushing = true
 
 	local failed: boolean = false
@@ -42,7 +42,7 @@ function Scheduler.flush(): ()
 		runCounts[callback] = runs
 
 		if runs > MAX_RUNS_PER_FLUSH then
-			firstError =  (not failed) and "Fove: reactive update loop detected" or firstError
+			firstError = (not failed) and "Fove: reactive update loop detected" or firstError
 			failed = true
 			index += 1; continue
 		end
@@ -59,27 +59,27 @@ function Scheduler.flush(): ()
 	table.clear(queue)
 	table.clear(queued)
 	table.clear(runCounts)
-	
+
 	flushing = false
 
 	if not failed then return end
 
-    error(firstError, 0)
+	error(firstError, 0)
 end
 
 function Scheduler.beginBatch(): ()
 
-    batchDepth += 1
+	batchDepth += 1
 end
 
 function Scheduler.endBatch(): ()
 	
-    if batchDepth == 0 then error("cannot end a batch that was not started", 2) end
+	if batchDepth == 0 then error("cannot end a batch that was not started", 2) end
 	batchDepth -= 1
 
 	if batchDepth ~= 0 then return end
 
-    Scheduler.flush()
+	Scheduler.flush()
 end
 
 return Scheduler

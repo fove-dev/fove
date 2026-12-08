@@ -14,11 +14,7 @@ test.case("destroying a root disposes owned effects", function(asserts)
 
 	local root = mount(nil:: any, function()
 
-		effect(function()
-
-			value()
-			runs += 1
-		end)
+		effect(function() value(); runs += 1 end)
 	end)
 
 	asserts.eq(runs, 1)
@@ -38,10 +34,7 @@ test.case("destroying a root remains idempotent", function(asserts)
 
 	local root = mount(nil:: any, function()
 		
-		Fove.onCleanup(function()
-
-			cleanups += 1
-		end)
+		Fove.onCleanup(function() cleanups += 1 end)
 	end)
 
 	root:destroy()
@@ -57,14 +50,8 @@ test.case("failed mounts dispose partial ownership", function(asserts)
 	local runs = 0
 
 	local success = pcall(function()
-
 		mount(nil:: any, function()
-
-			effect(function()
-
-				value()
-				runs += 1
-			end)
+			effect(function() value(); runs += 1 end)
 
 			error("oops")
 		end)
@@ -83,14 +70,8 @@ test.case("failed mounts preserve original errors when cleanup fails", function(
 	local cleanups = 0
 
     local success, err = pcall(function()
-
         mount(nil:: any, function()
-
-            Fove.onCleanup(function()
-
-                cleanups += 1
-                error("cleanup failed")
-            end)
+            Fove.onCleanup(function() cleanups += 1; error("cleanup failed") end)
 
             error("mount failed")
         end)
@@ -98,11 +79,7 @@ test.case("failed mounts preserve original errors when cleanup fails", function(
 
     asserts.eq(success, false)
     asserts.eq(cleanups, 1)
-
-    asserts.eq(
-        string.find(tostring(err), "mount failed", 1, true) ~= nil,
-        true
-    )
+    asserts.eq(string.find(tostring(err), "mount failed", 1, true) ~= nil, true)
 end)
 
 test.case("multiple roots remain independent", function(asserts)
@@ -114,20 +91,12 @@ test.case("multiple roots remain independent", function(asserts)
 
     local first = mount(nil:: any, function()
 
-        effect(function()
-
-            value()
-            firstRuns += 1
-        end)
+        effect(function() value(); firstRuns += 1 end)
     end)
 
     local second = mount(nil:: any, function()
 
-        effect(function()
-
-            value()
-            secondRuns += 1
-        end)
+        effect(function() value(); secondRuns += 1 end)
     end)
 
     setValue(1)
@@ -153,11 +122,7 @@ test.case("mount accepts callbacks that explicitly return nil", function(asserts
 	local cleanups = 0
 
 	local root = mount(nil:: any, function()
-
-		Fove.onCleanup(function()
-
-			cleanups += 1
-		end)
+		Fove.onCleanup(function() cleanups += 1 end)
 
 		return nil
 	end)
@@ -172,11 +137,7 @@ test.case("mount accepts empty arrays", function(asserts)
 	local cleanups = 0
 
 	local root = mount(nil:: any, function()
-
-		Fove.onCleanup(function()
-
-			cleanups += 1
-		end)
+		Fove.onCleanup(function() cleanups += 1 end)
 
 		return {}
 	end)
@@ -192,14 +153,8 @@ test.case("invalid return values fail and dispose partial ownership", function(a
 	local runs = 0
 
 	local success, err = pcall(function()
-
 		mount(nil:: any, function()
-
-			effect(function()
-
-				value()
-				runs += 1
-			end)
+			effect(function() value(); runs += 1 end)
 
 			return 5:: any
 		end)
@@ -218,15 +173,10 @@ test.case("arrays containing non-instances fail and dispose partial ownership", 
 	local cleanups = 0
 
 	local success, err = pcall(function()
-
 		mount(nil:: any, function()
+			Fove.onCleanup(function() cleanups += 1 end)
 
-			Fove.onCleanup(function()
-
-				cleanups += 1
-			end)
-
-			return { "Frame" } :: any
+			return { 'Frame' }:: any
 		end)
 	end)
 
@@ -240,13 +190,8 @@ test.case("multiple return values fail and dispose partial ownership", function(
 	local cleanups = 0
 
 	local success, err = pcall(function()
-
 		mount(nil:: any, function()
-
-			Fove.onCleanup(function()
-
-				cleanups += 1
-			end)
+			Fove.onCleanup(function() cleanups += 1 end)
 
 			return {}, {}
 		end)
@@ -262,16 +207,10 @@ test.case("failed attachments preserve original errors when cleanup fails", func
 	local cleanups = 0
 
 	local success, err = pcall(function()
-
 		mount(nil:: any, function()
+			Fove.onCleanup(function() cleanups += 1; error("cleanup failed") end)
 
-			Fove.onCleanup(function()
-
-				cleanups += 1
-				error("cleanup failed")
-			end)
-
-			return 5 :: any
+			return 5:: any
 		end)
 	end)
 
@@ -287,16 +226,10 @@ test.case("failed mounts do not dispose other roots", function(asserts)
 
 	local root = mount(nil:: any, function()
 
-		Fove.onCleanup(function()
-
-			cleanups += 1
-		end)
+		Fove.onCleanup(function() cleanups += 1 end)
 	end)
 
-	pcall(mount, nil:: any, function()
-
-		return error("mount failed")
-	end)
+	pcall(mount, nil:: any, function() return error("mount failed") end)
 
 	asserts.eq(cleanups, 0)
 

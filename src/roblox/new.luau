@@ -5,7 +5,6 @@ local Ownership = require(`../core/internal/ownership`)
 type Props = { [string]: unknown }
 
 local function new(className: string): (Props) -> Instance
-
     return function(props: Props): Instance
 
         local instance = Instance.new(className)
