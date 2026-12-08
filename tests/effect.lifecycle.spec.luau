@@ -12,14 +12,12 @@ local signal = Fove.signal
 local effect = Fove.effect
 
 test.case("disposed effects stop reacting", function(asserts)
-	local value, setValue = signal(0)
+	
+    local value, setValue = signal(0)
 
 	local runs = 0
 
-	local dispose = effect(function()
-		value()
-		runs += 1
-	end)
+	local dispose = effect(function() value(); runs += 1 end)
 
 	asserts.eq(runs, 1)
 
@@ -35,10 +33,10 @@ test.case("disposed effects stop reacting", function(asserts)
 end)
 
 test.case("effect restores observer context after errors", function(asserts)
-	local success = pcall(function()
-		effect(function()
-			error("oops")
-		end)
+	
+    local success = pcall(function()
+
+		effect(function() error("oops") end)
 	end)
 
 	asserts.eq(success, false)
@@ -46,31 +44,32 @@ test.case("effect restores observer context after errors", function(asserts)
 end)
 
 test.case("failed effects do not remain subscribed", function(asserts)
-	local value, setValue = signal(0)
+	
+    local value, setValue = signal(0)
 	local runs = 0
 
 	pcall(function()
-		effect(function()
-			value()
+        effect(function()
+            value()
+
 			runs += 1
+
 			error("oops")
 		end)
 	end)
 
 	asserts.eq(runs, 1)
 
-	local success = pcall(function()
-		setValue(1)
-	end)
+	local success = pcall(setValue, 1)
 
 	asserts.eq(success, true)
-	asserts.eq(runs, 1)
-
+	asserts.eq(value(), 1)
 	asserts.eq(runs, 1)
 end)
 
 test.case("failed effects dispose their run owner", function(asserts)
-	local trigger, setTrigger = signal(false)
+	
+    local trigger, setTrigger = signal(false)
 
 	local runs = 0
 	local cleanups = 0
@@ -78,21 +77,17 @@ test.case("failed effects dispose their run owner", function(asserts)
 	effect(function()
 		runs += 1
 
-		if trigger() then
-			onCleanup(function()
-				cleanups += 1
-			end)
+		if not trigger() then return end
 
-			error("oops")
-		end
+        onCleanup(function() cleanups += 1 end)
+
+        error("oops")
 	end)
 
 	asserts.eq(runs, 1)
 	asserts.eq(cleanups, 0)
 
-	local success = pcall(function()
-		setTrigger(true)
-	end)
+	local success = pcall(function() setTrigger(true) end)
 
 	asserts.eq(success, false)
 	asserts.eq(runs, 2)
@@ -105,6 +100,7 @@ test.case("failed effects dispose their run owner", function(asserts)
 end)
 
 test.case("effects finish execution before rerunning", function(asserts)
+    
     local value, setValue = signal(0)
     local order = {}
 
@@ -113,13 +109,9 @@ test.case("effects finish execution before rerunning", function(asserts)
 
         table.insert(order, `start-{current}`)
 
-        onCleanup(function()
-            table.insert(order, `cleanup-{current}`)
-        end)
+        onCleanup(function() table.insert(order, `cleanup-{current}`) end)
 
-        if current == 0 then
-            setValue(1)
-        end
+        if current == 0 then setValue(1) end
 
         table.insert(order, `end-{current}`)
     end)
@@ -133,44 +125,38 @@ test.case("effects finish execution before rerunning", function(asserts)
 end)
 
 test.case("cleanup errors prevent subsequent effect executions", function(asserts)
+    
     local value, setValue = signal(0)
     local runs = 0
 
     effect(function()
         value()
+        
         runs += 1
 
-        onCleanup(function()
-            error("cleanup failed")
-        end)
+        onCleanup(function() error("cleanup failed") end)
     end)
 
     asserts.eq(runs, 1)
 
-    local success = pcall(function()
-        setValue(1)
-    end)
+    local success = pcall(function() setValue(1) end)
 
     asserts.eq(success, false)
     asserts.eq(runs, 1)
 
-    local recovered = pcall(function()
-        setValue(2)
-    end)
+    local recovered = pcall(function() setValue(2) end)
 
     asserts.eq(recovered, true)
     asserts.eq(runs, 1)
 end)
 
 test.case("effect preserves callback errors when cleanup fails", function(asserts)
+    
     local cleanups = 0
 
     local success, err = pcall(function()
         effect(function()
-            onCleanup(function()
-                cleanups += 1
-                error("cleanup failed")
-            end)
+            onCleanup(function() cleanups += 1; error("cleanup failed") end)
 
             error("effect failed")
         end)
@@ -178,14 +164,11 @@ test.case("effect preserves callback errors when cleanup fails", function(assert
 
     asserts.eq(success, false)
     asserts.eq(cleanups, 1)
-
-    asserts.eq(
-        string.find(tostring(err), "effect failed", 1, true) ~= nil,
-        true
-    )
+    asserts.eq(string.find(tostring(err), "effect failed", 1, true) ~= nil, true)
 end)
 
 test.case("disposing during cleanup prevents effect rerun", function(asserts)
+    
     local value, setValue = signal(0)
     local runs = 0
 
@@ -193,11 +176,10 @@ test.case("disposing during cleanup prevents effect rerun", function(asserts)
 
     dispose = effect(function()
         value()
+        
         runs += 1
 
-        onCleanup(function()
-            (dispose :: () -> ())()
-        end)
+        onCleanup(function() (dispose:: () -> ())() end)
     end)
 
     asserts.eq(runs, 1)
@@ -212,6 +194,7 @@ test.case("disposing during cleanup prevents effect rerun", function(asserts)
 end)
 
 test.case("disposed effects do not retain dependencies", function(asserts)
+    
     local trigger, setTrigger = signal(0)
     local other, setOther = signal(0)
 
@@ -220,15 +203,15 @@ test.case("disposed effects do not retain dependencies", function(asserts)
     local trackedObserver: Observer? = nil
 
     dispose = effect(function()
+
         runs += 1
 
-        if trigger() == 1 then
-            trackedObserver = Context.getObserver()
+        if trigger() ~= 1 then return end
+        trackedObserver = Context.getObserver()
 
-            assert(dispose, "dispose is nil")()
+        assert(dispose, "dispose is nil")()
 
-            other()
-        end
+        other()
     end)
 
     setTrigger(1)
@@ -248,15 +231,11 @@ test.case("cleanup does not track dependencies in the active effect", function(a
     local runs = 0
 
     local dispose = effect(function()
-        onCleanup(function()
-            value()
-        end)
+
+        onCleanup(function() value() end)
     end)
 
-    local stop = effect(function()
-        runs += 1
-        dispose()
-    end)
+    local stop = effect(function() runs += 1; dispose() end)
 
     asserts.eq(runs, 1)
 

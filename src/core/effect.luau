@@ -25,7 +25,7 @@ local function effect(callback: () -> ()): () -> ()
 	end
 
 	local function run(): ()
-		
+
 		if disposed then return end
 
 		local currentObserver = observer
@@ -38,7 +38,7 @@ local function effect(callback: () -> ()): () -> ()
 			disposed = true
 			error(cleanupErr, 0)
 		end
-		
+
 		if disposed then return end
 
 		runOwner = Ownership.create()
@@ -77,12 +77,10 @@ local function effect(callback: () -> ()): () -> ()
 	local success, err = pcall(run)
 	local flushSuccess, flushErr = pcall(Scheduler.endBatch)
 
-	if not (success and flushSuccess) then
-		pcall(dispose)
-		error(if not success then err else flushErr, 0)
-	end
+	if success and flushSuccess then return dispose end
 
-	return dispose
+	pcall(dispose)
+	error(if not success then err else flushErr, 0)
 end
 
 return effect
