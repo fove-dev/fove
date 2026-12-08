@@ -202,6 +202,23 @@ test.case("multiple return values fail and dispose partial ownership", function(
 	asserts.strContains(tostring(err), "must return an Instance")
 end)
 
+test.case("multiple return values containing nil fail and dispose partial ownership", function(asserts)
+
+	local cleanups = 0
+
+	local success, err = pcall(function()
+		mount(nil:: any, function()
+			Fove.onCleanup(function() cleanups += 1 end)
+
+			return {}, nil, {}
+		end)
+	end)
+
+	asserts.eq(success, false)
+	asserts.eq(cleanups, 1)
+	asserts.strContains(tostring(err), "must return an Instance")
+end)
+
 test.case("failed attachments preserve original errors when cleanup fails", function(asserts)
 
 	local cleanups = 0

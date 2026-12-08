@@ -25,7 +25,7 @@ local function createTarget(): (Instance, Instance)
 	return container, target
 end
 
--- Destroyed instances have a locked Parent. Only call after other Parent assertions: it resets Parent to nil.
+-- Destroyed instances have a locked Parent. Only call after other Parent assertions: it resets Parent to nil
 local function isDestroyed(instance: Instance): boolean
 
 	local probe = Instance.new('Folder')
@@ -235,7 +235,7 @@ case("parenting failures roll back attached instances", function()
 	local container, target = createTarget()
 	local external = Instance.new('Folder')
 
-	-- The container is an ancestor of the target, so attaching it fails natively.
+	-- The container is an ancestor of the target, so attaching it fails natively
 	local success = pcall(mount, target, function()
 		return {
 			new 'Frame' {},

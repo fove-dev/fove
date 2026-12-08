@@ -10,6 +10,11 @@ type Children = Instance | { Instance }
 
 const INVALID_RETURN = "mount callback must return an Instance, an array of Instances or nil"
 
+local function capture(...: unknown): (number, unknown)
+
+	return select('#', ...), (...)
+end
+
 local function collect(child: unknown, attached: { Instance }): ()
 
 	if typeof(child) ~= 'Instance' then error(INVALID_RETURN, 0) end
@@ -18,9 +23,9 @@ local function collect(child: unknown, attached: { Instance }): ()
 	table.insert(attached, child)
 end
 
-local function attach(target: Instance, children: unknown, extra: unknown, attached: { Instance }): ()
+local function attach(target: Instance, children: unknown, count: number, attached: { Instance }): ()
 
-	if extra ~= nil then error(INVALID_RETURN, 0) end
+	if count > 1 then error(INVALID_RETURN, 0) end
 	if children == nil then return end
 
 	if type(children) == 'table' then
@@ -54,7 +59,7 @@ local function mount(target: Instance, callback: () -> ...Children?): Root
 	local attached: { Instance } = {}
 
 	local children: unknown = nil
-	local extra: unknown = nil
+	local count = 0
 
 	local root = {}:: Root
 
@@ -65,16 +70,16 @@ local function mount(target: Instance, callback: () -> ...Children?): Root
 
 	local success, err = pcall(Ownership.run, owner, function()
 
-		-- Registered first so it runs last: owned instances are destroyed before external ones are detached.
+		-- Registered first so it runs last: owned instances are destroyed before external ones are detached
 		Ownership.register(function()
 
 			detach(target, attached)
 		end)
 
-		children, extra = callback()
+		count, children = capture(callback())
 	end)
 
-	if success then success, err = pcall(attach, target, children, extra, attached) end
+	if success then success, err = pcall(attach, target, children, count, attached) end
 	if success then return root end
 
 	pcall(Ownership.dispose, owner)
