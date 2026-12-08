@@ -35,6 +35,10 @@ Fove prioritizes:
 - Do not aggressively reformat existing code.
 - Follow the style of the surrounding code.
 
+## Fove coding skill
+
+Before writing, refactoring, or reviewing Luau in `src/` or `tests/`, use the [Fove style skill](.claude/skills/fove-style/SKILL.md). In Claude Code, it is available as `/fove-style`.
+
 ## Structure
 
 - `src/core/` — reactive runtime
