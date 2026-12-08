@@ -4,8 +4,14 @@
     "$className": "DataModel",
     "ReplicatedStorage": {
       "$className": "ReplicatedStorage",
-      "Fove": {
-        "$path": "src"
+      "Modules": {
+        "$className": "Folder",
+        "Fove": { 
+          "$path": "src"
+        },
+        "FoveTests": {
+          "$path": "tests/studio"
+        }
       }
     }
   }
