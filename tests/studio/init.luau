@@ -22,9 +22,9 @@ return function(): ()
 			if success then passed += 1; continue end
 
 			failed += 1
-			warn(`[Fove] FAIL {case.name}: {err}`)
+			warn(`Fove: FAIL {case.name}: {err}`)
 		end
 	end
 
-	print(`[Fove] Studio results: {passed} passed, {failed} failed of {passed + failed}`)
+	print(`Fove: Studio results: {passed} passed, {failed} failed of {passed + failed}`)
 end
