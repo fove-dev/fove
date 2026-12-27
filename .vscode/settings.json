@@ -8,7 +8,8 @@
         "editor.detectIndentation": false,
         "editor.formatOnSave": false,
         "editor.insertSpaces": false,
-        "editor.tabSize": 4
+        "editor.tabSize": 4,
+        "files.trimTrailingWhitespace": true
     },
     "luau-lsp.fflags.enableNewSolver": true,
     "stylua.targetReleaseVersion": "latest",
