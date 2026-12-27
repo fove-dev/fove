@@ -5,6 +5,7 @@ local Fove = require(`../src`)
 
 local effect = Fove.effect
 local signal = Fove.signal
+local batch = Fove.batch
 
 test.case("scheduler deduplicates queued effects", function(asserts)
 
@@ -114,4 +115,48 @@ test.case("scheduler allows finite reactive updates", function(asserts)
 
 	asserts.eq(count(), 5)
 	asserts.eq(runs, 6)
+end)
+
+test.case("scheduler runs effects in creation order", function(asserts)
+
+	local value, setValue = signal(0)
+	local order = {}
+
+	for index = 1, 20 do
+
+		effect(function() value(); table.insert(order, index) end)
+	end
+
+	table.clear(order)
+	setValue(1)
+
+	asserts.eq(#order, 20)
+
+	for index = 1, 20 do
+
+		asserts.eq(order[index], index)
+	end
+end)
+
+test.case("effects queued during a flush keep creation order", function(asserts)
+
+	local source, setSource = signal(0)
+	local derived, setDerived = signal(0)
+	local other, setOther = signal(0)
+
+	local order = {}
+
+	effect(function() derived(); table.insert(order, "first") end)
+	effect(function() setDerived(source()); table.insert(order, "second") end)
+	effect(function() other(); table.insert(order, "third") end)
+
+	table.clear(order)
+
+	batch(function()
+		setSource(1)
+
+		setOther(1)
+	end)
+
+	asserts.eq(table.concat(order, ","), "second,first,third")
 end)

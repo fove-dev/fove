@@ -11,6 +11,7 @@ type Owner = Types.Owner
 
 local function effect(callback: () -> ()): () -> ()
 
+	local order = Scheduler.nextOrder()
 	local disposed = false
 	local runOwner: Owner? = nil
 	local observer: Observer? = nil
@@ -59,7 +60,7 @@ local function effect(callback: () -> ()): () -> ()
 
 	observer = {
 		dependencies = {},
-		invalidate = function() Scheduler.enqueue(run) end,
+		invalidate = function() Scheduler.enqueue(run, order) end,
 	}
 
 	local function dispose(): ()

@@ -6,18 +6,45 @@ const MAX_RUNS_PER_FLUSH = 1000
 
 local runCounts: { [Callback]: number } = {}
 local queue: { Callback } = {}
-local queued: { [Callback]: boolean } = {}
+local orders: { [Callback]: number } = {}
 local flushing = false
 local batchDepth = 0
+local position = 0
+local lastOrder = 0
 
 local Scheduler = {}
 
-function Scheduler.enqueue(callback: () -> ()): ()
+local function insert(callback: Callback, order: number): ()
 
-	if queued[callback] then return end
+	-- Entries up to position have already been taken by the current flush
+	local low = position + 1
+	local high = #queue + 1
 
-	queued[callback] = true
-	table.insert(queue, callback)
+	while low < high do
+
+		local middle = (low + high) // 2
+		if orders[queue[middle]] > order then high = middle; continue end
+
+		low = middle + 1
+	end
+
+	orders[callback] = order
+	table.insert(queue, low, callback)
+end
+
+function Scheduler.nextOrder(): number
+
+	lastOrder += 1
+
+	return lastOrder
+end
+
+-- Lower orders run first. Effects are ordered by creation, so a parent disposes its nested effects before they can run stale
+function Scheduler.enqueue(callback: () -> (), order: number?): ()
+
+	if orders[callback] then return end
+
+	insert(callback, order or Scheduler.nextOrder())
 
 	if flushing or batchDepth > 0 then return end
 
@@ -31,12 +58,13 @@ function Scheduler.flush(): ()
 
 	local failed: boolean = false
 	local firstError: any = nil
-	local index = 1
 
-	while index <= #queue do
+	while position < #queue do
 
-		local callback = queue[index]
-		queued[callback] = nil
+		position += 1
+
+		local callback = queue[position]
+		orders[callback] = nil
 
 		local runs = (runCounts[callback] or 0) + 1
 		runCounts[callback] = runs
@@ -44,7 +72,7 @@ function Scheduler.flush(): ()
 		if runs > MAX_RUNS_PER_FLUSH then
 			firstError = (not failed) and "Fove: reactive update loop detected" or firstError
 			failed = true
-			index += 1; continue
+			continue
 		end
 
 		local success, err = pcall(callback)
@@ -52,14 +80,13 @@ function Scheduler.flush(): ()
 			failed = true
 			firstError = firstError or err
 		end
-
-		index += 1
 	end
 
 	table.clear(queue)
-	table.clear(queued)
+	table.clear(orders)
 	table.clear(runCounts)
 
+	position = 0
 	flushing = false
 
 	if not failed then return end

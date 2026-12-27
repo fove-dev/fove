@@ -6,6 +6,7 @@ local Fove = require(`../src`)
 local onCleanup = Fove.onCleanup
 local signal = Fove.signal
 local effect = Fove.effect
+local batch = Fove.batch
 
 test.case("nested effects are disposed before parent reruns", function(asserts)
 
@@ -88,4 +89,49 @@ test.case("nested effect cleanup runs when parent reruns", function(asserts)
 	setValue(1)
 
 	asserts.eq(cleanups, 1)
+end)
+
+test.case("parents run before nested effects queued earlier", function(asserts)
+
+	local visible, setVisible = signal(true)
+	local name, setName = signal("Fove":: string?)
+
+	local lengths = {}
+
+	effect(function()
+		if not visible() then return end
+
+		effect(function() table.insert(lengths, #(name():: string)) end)
+	end)
+
+	-- The nested effect is queued first, but its branch no longer exists
+	batch(function()
+		setName(nil)
+
+		setVisible(false)
+	end)
+
+	asserts.eq(#lengths, 1)
+	asserts.eq(lengths[1], 4)
+end)
+
+test.case("nested effects never observe values rejected by their parent", function(asserts)
+
+	local value, setValue = signal(0)
+
+	local staleRuns = 0
+
+	effect(function()
+		
+		if value() ~= 0 then return end
+
+		for _ = 1, 20 do
+
+			effect(function() if value() ~= 0 then staleRuns += 1 end end)
+		end
+	end)
+
+	setValue(1)
+
+	asserts.eq(staleRuns, 0)
 end)
