@@ -12,7 +12,7 @@ local Ownership = {}
 function Ownership.create(): Owner
 
 	return {
-		disposables = {},
+		disposables = false:: false,
 		disposed = false,
 	}
 end
@@ -23,7 +23,37 @@ function Ownership.register(dispose: () -> ()): ()
 	if owner == nil then return end
 	if owner.disposed then untrack(dispose); return end
 
-	table.insert(owner.disposables, dispose)
+	local disposables = owner.disposables
+	if disposables then table.insert(disposables, dispose); return end
+
+	owner.disposables = { dispose }
+end
+
+-- Runs the registered cleanups and leaves the owner reusable
+function Ownership.clear(owner: Owner): (boolean, unknown)
+
+	local disposables = owner.disposables
+	if not disposables then return true, nil end
+
+	owner.disposables = false
+
+	local previous = Context.setObserver(nil)
+
+	local firstError: any = nil
+	local failed: boolean = false
+
+	for index = #disposables, 1, -1 do
+
+		local success, err = pcall(disposables[index])
+		if success or failed then continue end
+
+		failed = true
+		firstError = err
+	end
+
+	Context.setObserver(previous)
+
+	return not failed, firstError
 end
 
 function Ownership.dispose(owner: Owner): ()
@@ -31,27 +61,10 @@ function Ownership.dispose(owner: Owner): ()
 	if owner.disposed then return end
 	owner.disposed = true
 
-	local previous = Context.setObserver(nil)
+	local success, err = Ownership.clear(owner)
+	if success then return end
 
-	local firstError: any = nil
-	local failed: boolean = false
-
-	for index = #owner.disposables, 1, -1 do
-
-		local success, err = pcall(owner.disposables[index])
-		if success or failed then continue end
-
-		failed = true
-		firstError = err
-	end
-
-	table.clear(owner.disposables)
-
-	Context.setObserver(previous)
-
-	if not failed then return end
-
-	error(firstError, 0)
+	error(err, 0)
 end
 
 function Ownership.run(owner: Owner, callback: ()->()): ()

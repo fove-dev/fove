@@ -210,3 +210,90 @@ test.case("computed recovers after circular dependency errors", function(asserts
 	asserts.eq(value(), 42)
 	asserts.eq(value(), 42)
 end)
+
+test.case("effects do not rerun when a computed keeps its value", function(asserts)
+
+	local count, setCount = signal(1)
+	local runs = 0
+
+	local positive = computed(function() return count() > 0 end)
+
+	Fove.effect(function() positive(); runs += 1 end)
+
+	setCount(2)
+
+	setCount(3)
+
+	asserts.eq(runs, 1)
+
+	setCount(-1)
+
+	asserts.eq(runs, 2)
+end)
+
+test.case("effects are notified when a failed computed recovers", function(asserts)
+
+	local ready, setReady = signal(false)
+	local results = {}
+
+	local value = computed(function()
+		if not ready() then error("bad", 0) end
+
+		return "good"
+	end)
+
+	Fove.effect(function()
+		local _,result = pcall(value)
+
+		table.insert(results, result)
+	end)
+
+	setReady(true)
+
+	asserts.eq(#results, 2)
+	asserts.eq(results[1], "bad")
+	asserts.eq(results[2], "good")
+end)
+
+test.case("failed computed keeps failing when its dependencies did not change", function(asserts)
+
+	local count, setCount = signal(1)
+
+	local positive = computed(function() return count() > 0 end)
+	local value = computed(function()
+		if positive() then error("bad", 0) end
+
+		return "good"
+	end)
+
+	local success = pcall(value)
+	asserts.eq(success, false)
+
+	setCount(2)
+
+	local successAgain, err = pcall(value)
+
+	asserts.eq(successAgain, false)
+	asserts.eq(err, "bad")
+end)
+
+test.case("computed cleanup runs before it recalculates and not when a reader reruns", function(asserts)
+
+	local count, setCount = signal(1)
+	local trigger, setTrigger = signal(0)
+	local cleanups = 0
+
+	local value = computed(function()
+		Fove.onCleanup(function() cleanups += 1 end)
+
+		return count()
+	end)
+
+	Fove.effect(function() trigger(); value() end)
+
+	setTrigger(1)
+	asserts.eq(cleanups, 0)
+
+	setCount(2)
+	asserts.eq(cleanups, 1)
+end)

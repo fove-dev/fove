@@ -11,12 +11,20 @@ test.case("context restores the previous observer", function(asserts)
 
 	local first: Observer = {
 		dependencies = {},
-		invalidate = function() end,
+		slots = {},
+		cursor = 0,
+		run = 0,
+		state = 0,
+		order = 0,
 	}
 
 	local second: Observer = {
 		dependencies = {},
-		invalidate = function() end,
+		slots = {},
+		cursor = 0,
+		run = 0,
+		state = 0,
+		order = 0,
 	}
 
 	local original = Context.setObserver(first)

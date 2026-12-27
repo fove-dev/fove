@@ -60,7 +60,7 @@ local function new(className: string): (Props) -> Instance
 			instance:Destroy()
 		end)
 
-		if #owner.disposables == 0 then return instance end
+		if not owner.disposables then return instance end
 
 		-- Registered after the instance so bindings stop before it is destroyed
 		Ownership.register(function()

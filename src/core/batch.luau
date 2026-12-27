@@ -7,7 +7,7 @@ local function batch(callback: () -> ()): ()
 	Scheduler.beginBatch()
 
 	local success, err = pcall(callback)
-	local flushSuccess, flushErr = pcall(Scheduler.endBatch)
+	local flushSuccess, flushErr = Scheduler.endBatch()
 
 	if success and flushSuccess then return end
 

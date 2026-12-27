@@ -48,12 +48,17 @@ test.case("scheduler continues after callback errors", function(asserts)
 	local Scheduler = require(`../src/core/internal/scheduler`)
 	local order = {}
 
-	Scheduler.beginBatch()
-	Scheduler.enqueue(function() table.insert(order, "first") end)
-	Scheduler.enqueue(function() table.insert(order, "failing"); error("oops") end)
-	Scheduler.enqueue(function() table.insert(order, "last") end)
+	local function job(update: () -> (boolean, unknown))
 
-	local success = pcall(Scheduler.endBatch)
+		return { order = Scheduler.nextOrder(), flush = 0, runs = 0, update = update }
+	end
+
+	Scheduler.beginBatch()
+	Scheduler.enqueue(job(function() table.insert(order, "first"); return true, nil end))
+	Scheduler.enqueue(job(function() table.insert(order, "failing"); return false, "oops" end))
+	Scheduler.enqueue(job(function() table.insert(order, "last"); return true, nil end))
+
+	local success = Scheduler.endBatch()
 
 	asserts.eq(success, false)
 	asserts.eq(#order, 3)
@@ -62,7 +67,8 @@ test.case("scheduler continues after callback errors", function(asserts)
 	asserts.eq(order[3], "last")
 
 	local recovered = false
-	Scheduler.enqueue(function() recovered = true end)
+	Scheduler.enqueue(job(function() recovered = true; return true, nil end))
+	Scheduler.flush()
 
 	asserts.eq(recovered, true)
 end)

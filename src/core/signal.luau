@@ -4,35 +4,38 @@ local Scheduler = require(`./internal/scheduler`)
 local Graph = require(`./internal/graph`)
 local Types = require(`./internal/types`)
 
-type Source = Types.Source
+type SignalNode<T> = Types.Source & { value: T }
 
-local function signal<T>(initialValue: T): (()->T, (T)->()) 
+const DIRTY = Graph.DIRTY
 
-	local value = initialValue
-	local source: Source = {
+local track = Graph.track
+local notify = Graph.notify
+local flush = Scheduler.flush
+
+local function signal<T>(initialValue: T): (()->T, (T)->())
+
+	local source: SignalNode<T> = {
 		subscribers = {},
+		positions = {},
+		lastRun = 0,
+		state = Graph.CLEAN,
+		value = initialValue,
 	}
 
 	local function get(): T
+		track(source)
 
-		Graph.track(source)
-
-		return value
+		return source.value
 	end
 
 	local function set(newValue: T): ()
+		if source.value == newValue then return end
+		source.value = newValue
 
-		if value == newValue then return end
-		value = newValue
+		notify(source, DIRTY)
 
-		Scheduler.beginBatch()
-
-		local success, err = pcall(Graph.notify, source)
-		local flushSuccess, flushErr = pcall(Scheduler.endBatch)
-
-		if success and flushSuccess then return end
-
-		error(if not success then err else flushErr, 0)
+		local success, err = flush()
+		if not success then error(err, 0) end
 	end
 
 	return get, set

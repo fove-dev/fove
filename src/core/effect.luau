@@ -6,77 +6,101 @@ local Context = require(`./internal/context`)
 local Graph = require(`./internal/graph`)
 local Types = require(`./internal/types`)
 
-type Observer = Types.Observer
-type Owner = Types.Owner
+type EffectNode = Types.Observer & Types.Owner & Types.Job & {
+	callback: () -> (),
+}
+
+const CLEAN = Graph.CLEAN
+const CHECK = Graph.CHECK
+
+local begin = Graph.begin
+local finish = Graph.finish
+local changed = Graph.changed
+local enter = Context.enter
+local restore = Context.restore
+
+local function run(node: EffectNode): (boolean, unknown)
+
+	if node.disposables then
+		node.cursor = 0 -- Edges from the previous run must not react to its cleanup
+
+		local cleanupSuccess, cleanupErr = Ownership.clear(node)
+		if not cleanupSuccess then
+			node.disposed = true
+			Graph.detach(node)
+			return false, cleanupErr
+		end
+
+		if node.disposed then return true, nil end
+	end
+
+	begin(node)
+
+	local previousObserver, previousOwner = enter(node)
+	local success, err = pcall(node.callback)
+
+	restore(previousObserver, previousOwner)
+
+	if success and not node.disposed then finish(node) else Graph.detach(node) end
+	if success then return true, nil end
+
+	node.disposed = true
+	Ownership.clear(node)
+
+	return false, err
+end
+
+local function update(node: EffectNode, looping: boolean): (boolean, unknown)
+
+	if node.disposed then return true, nil end
+
+	if looping then
+		node.state = CLEAN
+		return false, "Fove: reactive update loop detected"
+	end
+
+	local unchanged = node.state == CHECK and not changed(node)
+	node.state = CLEAN
+
+	if unchanged or node.disposed then return true, nil end
+
+	return run(node)
+end
 
 local function effect(callback: () -> ()): () -> ()
 
-	local order = Scheduler.nextOrder()
-	local disposed = false
-	local runOwner: Owner? = nil
-	local observer: Observer? = nil
-
-	local function disposeRunOwner(): ()
-
-		local owner = runOwner
-		if owner == nil then return end
-
-		runOwner = nil
-		Ownership.dispose(owner)
-	end
-
-	local function run(): ()
-
-		if disposed then return end
-
-		local currentObserver = observer
-		if currentObserver == nil then return end
-
-		Graph.detach(currentObserver)
-
-		local cleanupSuccess, cleanupErr = pcall(disposeRunOwner)
-		if not cleanupSuccess then
-			disposed = true
-			error(cleanupErr, 0)
-		end
-
-		if disposed then return end
-
-		runOwner = Ownership.create()
-
-		local previous = Context.setObserver(currentObserver)
-		local success, err = pcall(Ownership.run, runOwner:: Owner, callback)
-
-		Context.setObserver(previous)
-
-		if disposed or not success then Graph.detach(currentObserver) end
-		if success then return end
-
-		disposed = true
-
-		pcall(disposeRunOwner)
-		error(err, 0)
-	end
-
-	observer = {
+	local node: EffectNode = {
 		dependencies = {},
-		invalidate = function() Scheduler.enqueue(run, order) end,
+		slots = {},
+		cursor = 0,
+		run = 0,
+
+		disposables = false,
+		disposed = false,
+
+		state = CLEAN,
+		order = Scheduler.nextOrder(),
+		flush = 0,
+		runs = 0,
+		callback = callback,
+		update = update,
 	}
 
 	local function dispose(): ()
+		if node.disposed then return end
+		node.disposed = true
 
-		if disposed then return end
-		disposed = true
+		Graph.detach(node)
 
-		Graph.detach(observer:: Observer)
-		disposeRunOwner()
+		local success, err = Ownership.clear(node)
+		if not success then error(err, 0) end
 	end
 
 	Ownership.register(dispose)
 	Scheduler.beginBatch()
 
-	local success, err = pcall(run)
-	local flushSuccess, flushErr = pcall(Scheduler.endBatch)
+	local success, err = run(node)
+	local flushSuccess, flushErr = Scheduler.endBatch()
 
 	if success and flushSuccess then return dispose end
 
