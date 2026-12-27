@@ -47,6 +47,7 @@ case("new destroys the instance and preserves the error when a property fails", 
 	local holder = Instance.new('Folder')
 
 	local success, err = pcall(function()
+
 		new 'Frame' {
 			Parent = holder,
 			NotAProperty = true,
@@ -130,6 +131,7 @@ case("failed construction disposes reactive properties and preserves the error",
 
 	-- Parent is applied last, so the Text binding exists when it fails
 	local success, err = pcall(mount, nil:: any, function()
+
 		new 'TextLabel' {
 			Text = function() runs += 1; return text() end,
 			Parent = function() error(expectedError, 0) end,
