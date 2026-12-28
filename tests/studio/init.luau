@@ -8,6 +8,7 @@ type Case = { name: string, run: () -> () }
 local SUITES: { { Case } } = {
 	require(`@self/mount`),
 	require(`@self/new`),
+	require(`@self/children`),
 	require(`@self/story`),
 }
 

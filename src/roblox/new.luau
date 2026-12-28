@@ -3,9 +3,12 @@
 local Ownership = require(`../core/internal/ownership`)
 local Context = require(`../core/internal/context`)
 local effect = require(`../core/effect`)
+local Children = require(`./internal/children`)
 
-type Props = { [string]: unknown }
+type Props = { [string]: unknown, children: Children.Children? }
 type Handler = (...any) -> ()
+
+const INVALID_CHILDREN = "new children must be an Instance, an array of Instances or nil"
 
 local function read(instance: any, property: string): unknown
 
@@ -50,6 +53,9 @@ local function new(className: string): (Props) -> Instance
 		local writable = instance:: any
 		local owned = Context.getOwner() ~= nil
 
+		local children = props.children
+		local attached: { Instance }? = nil
+
 		local owner = Ownership.create()
 
 		local success, err = pcall(Ownership.run, owner, function()
@@ -58,13 +64,18 @@ local function new(className: string): (Props) -> Instance
 
 			for property, value in props do
 
-				if property == 'Parent' then continue end
+				if property == 'Parent' or property == "children" then continue end
 
 				local handler = apply(writable, property, value, owned)
 				if handler == nil then continue end
 
 				events = events or {}
 				events[property] = handler
+			end
+
+			if children ~= nil then
+				attached = {}
+				Children.attach(instance, children, attached, "new", INVALID_CHILDREN)
 			end
 
 			-- Connected after the other properties, so applying them does not fire the handlers
@@ -80,6 +91,7 @@ local function new(className: string): (Props) -> Instance
 
 		if not success then
 			pcall(Ownership.dispose, owner)
+			if attached then pcall(Children.detach, instance, attached) end
 			pcall(instance.Destroy, instance)
 			error(err, 0)
 		end
