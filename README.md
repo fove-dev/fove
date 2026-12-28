@@ -86,6 +86,15 @@ return story (Button) { text = "Buy", visible = true }
 
 Each control reaches the component as a getter, so changing it in UI Labs updates the interface.
 
+## Contributing with AI
+
+`AGENTS.md` and the `fove-style` skill help contributors who use AI tools follow Fove's code style and conventions:
+
+- [`AGENTS.md`](./AGENTS.md) describes the project's principles, structure and workflow.
+- [`fove-style`](./.claude/skills/fove-style/SKILL.md) covers the code style, the behavior that changes must preserve, and how to write and run the tests.
+
+Claude Code loads `AGENTS.md` automatically and offers the skill as `/fove-style`. With another tool, ask it to read both files before it changes any code.
+
 ## License
 
 Fove is licensed under the [MIT License](./LICENSE).

@@ -1,5 +1,7 @@
 # Project
 
+This file and the [Fove style skill](.claude/skills/fove-style/SKILL.md) help contributors who code with AI assistants keep their changes consistent with the project.
+
 Fove is a reactive UI framework for Luau.
 
 The project is currently in early development.
@@ -34,6 +36,13 @@ Fove prioritizes:
 - Preserve intentional vertical spacing.
 - Do not aggressively reformat existing code.
 - Follow the style of the surrounding code.
+
+## Comments
+
+- Prefer descriptive names and a clear structure over comments. In tests, let the test name explain the case.
+- Comment only what the code cannot show, such as a decision, constraint, invariant, or counterintuitive behavior.
+- Before adding a comment, ask whether a competent developer could make an incorrect change without it. Before removing one, ask whether important knowledge would be lost.
+- Keep comments short and in English. Update or remove them when the code changes.
 
 ## Fove coding skill
 
