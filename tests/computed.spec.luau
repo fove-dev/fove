@@ -117,6 +117,28 @@ test.case("computed supports optional values", function(asserts)
 	asserts.eq(value(), nil)
 end)
 
+test.case("computed keeps a nil result when its dependencies did not change", function(asserts)
+
+	local count, setCount = signal(1)
+	local runs = 0
+
+	local positive = computed(function() return count() > 0 end)
+	local value = computed(function()
+		positive()
+
+		runs += 1
+
+		return nil
+	end)
+
+	asserts.eq(value(), nil)
+
+	setCount(2)
+
+	asserts.eq(value(), nil)
+	asserts.eq(runs, 1)
+end)
+
 test.case("computed can retry after errors", function(asserts)
 
 	local shouldFail, setShouldFail = signal(true)
@@ -253,6 +275,50 @@ test.case("effects are notified when a failed computed recovers", function(asser
 	asserts.eq(#results, 2)
 	asserts.eq(results[1], "bad")
 	asserts.eq(results[2], "good")
+end)
+
+test.case("effects are notified when a failed computed recovers with nil", function(asserts)
+
+	local ready, setReady = signal(false)
+	local results = {}
+
+	local value = computed(function()
+		if not ready() then error("bad", 0) end
+
+		return nil
+	end)
+
+	Fove.effect(function()
+		local success = pcall(value)
+
+		table.insert(results, success)
+	end)
+
+	setReady(true)
+
+	asserts.eq(#results, 2)
+	asserts.eq(results[1], false)
+	asserts.eq(results[2], true)
+end)
+
+test.case("failed computed without dependencies retries on the next read", function(asserts)
+
+	local ready = false
+
+	local value = computed(function()
+		if not ready then error("bad", 0) end
+
+		return "good"
+	end)
+
+	local success, err = pcall(value)
+
+	asserts.eq(success, false)
+	asserts.eq(err, "bad")
+
+	ready = true
+
+	asserts.eq(value(), "good")
 end)
 
 test.case("failed computed keeps failing when its dependencies did not change", function(asserts)
