@@ -22,7 +22,7 @@ local lastRun = 0
 
 local Graph = {
 	CLEAN = CLEAN,
-	FAILED = FAILED, -- threw, and keeps its error until a dependency changes
+	FAILED = FAILED,
 	CHECK = CHECK, -- a computed dependency may have changed
 	DIRTY = DIRTY,
 	CHECKING = CHECKING,
@@ -119,7 +119,6 @@ end
 
 Graph.notify = notify
 
--- Subscribers waiting to know whether this source changed must run
 function Graph.confirm(source: Source): ()
 
 	for _,observer in source.subscribers do

@@ -4,7 +4,7 @@ export type Source = {
 	subscribers: { Observer },
 	positions: { number }, -- index of the edge inside each subscriber's dependencies
 	lastRun: number,
-	state: number, -- signals are always clean
+	state: number,
 	refresh: ((any) -> (boolean, unknown))?,
 }
 

@@ -12,7 +12,6 @@ const CYCLIC_KINDS = { "increment", "branch", "gate" }
 
 type Read = (index: number) -> number
 
--- Builds random graphs and compares every effect and computed with a plain recalculation from the signal values
 local function runGraph(seed: number): string?
 
 	math.randomseed(seed)
@@ -27,6 +26,7 @@ local function runGraph(seed: number): string?
 	local formulas: { [number]: (Read) -> number } = {}
 
 	local function read(index: number): number
+
 		return getters[index]()
 	end
 
@@ -86,7 +86,6 @@ local function runGraph(seed: number): string?
 		end))
 	end
 
-	-- Nested effects must never run with a value their parent rejects
 	local guard = random(1, signalCount)
 
 	table.insert(stops, Fove.effect(function()
@@ -146,7 +145,6 @@ test.case("random graphs match a plain recalculation", function(asserts)
 	end
 end)
 
--- References can point anywhere, so cycles appear and disappear as the signals change
 local function runCyclicGraph(seed: number): string?
 
 	math.randomseed(seed)
@@ -162,6 +160,7 @@ local function runCyclicGraph(seed: number): string?
 	local visiting: { [number]: boolean } = {}
 
 	local function read(index: number): number
+
 		return getters[index]()
 	end
 
