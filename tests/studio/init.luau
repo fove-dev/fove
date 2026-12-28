@@ -9,6 +9,7 @@ local SUITES: { { Case } } = {
 	require(`@self/mount`),
 	require(`@self/new`),
 	require(`@self/children`),
+	require(`@self/show`),
 	require(`@self/story`),
 }
 

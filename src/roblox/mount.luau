@@ -22,8 +22,6 @@ local function mount(target: Instance, callback: () -> ...Children?): Root
 	local owner = Ownership.create()
 	local attached: { Instance } = {}
 
-	local children: unknown = nil
-
 	local root = {}:: Root
 
 	function root:destroy(): ()
@@ -39,13 +37,12 @@ local function mount(target: Instance, callback: () -> ...Children?): Root
 			Children.detach(target, attached)
 		end)
 
-		local count, result = capture(untrack(callback))
+		local count, children = capture(untrack(callback))
 		if count > 1 then error(INVALID_RETURN, 0) end
 
-		children = result
+		Children.attach(target, children, attached, "mount", INVALID_RETURN, true)
 	end)
 
-	if success then success, err = pcall(Children.attach, target, children, attached, "mount", INVALID_RETURN) end
 	if success then return root end
 
 	pcall(Ownership.dispose, owner)

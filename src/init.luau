@@ -10,5 +10,6 @@ return {
 
 	mount = require(`@self/roblox/mount`),
 	new = require(`@self/roblox/new`),
+	show = require(`@self/roblox/show`),
 	story = require(`@self/roblox/story`),
 }

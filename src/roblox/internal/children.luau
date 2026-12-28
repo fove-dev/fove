@@ -1,31 +1,56 @@
 --!strict
 
-export type Children = Instance | { Instance } | { Instance? }
+export type Dynamic = { attach: (target: Instance) -> () }
+export type Child = Instance | Dynamic
+export type Children = Child | { read [number]: Child? }
 
 local Children = {}
 
-local function collect(child: unknown, attached: { Instance }, source: string, invalid: string): ()
+local function isDynamic(child: any): boolean
+
+	return type(child) == 'table' and type(child.attach) == 'function'
+end
+
+local function assertDetached(child: Instance, source: string): ()
+
+	if child.Parent ~= nil then error(`{source} cannot attach {child:GetFullName()} because it already has a Parent`, 0) end
+end
+
+local function collect(child: unknown, validated: { Child }, source: string, invalid: string, owned: boolean): ()
+
+	if isDynamic(child) then
+		if not owned then error(`{source} cannot attach dynamic children without an owner`, 0) end
+
+		table.insert(validated, child:: Dynamic)
+
+		return
+	end
 
 	if typeof(child) ~= 'Instance' then error(invalid, 0) end
-	if child.Parent ~= nil then error(`{source} cannot attach {child:GetFullName()} because it already has a Parent`, 0) end
-	if table.find(attached, child) then error(`{source} cannot attach {child:GetFullName()} more than once`, 0) end
+	assertDetached(child, source)
 
-	table.insert(attached, child)
+	if table.find(validated, child) then error(`{source} cannot attach {child:GetFullName()} more than once`, 0) end
+
+	table.insert(validated, child)
 end
 
-local function sort(attached: { Instance }, children: { [number]: Instance }): ()
+local function sort(validated: { Child }, children: { [number]: Child }): ()
 
-	local indexes: { [Instance]: number } = {}
-	for index, child in children do indexes[child] = index end
+	local indexes = {}
+	for index in children do table.insert(indexes, index) end
 
-	table.sort(attached, function(a, b) return indexes[a] < indexes[b] end)
+	table.sort(indexes)
+
+	for position, index in indexes do validated[position] = children[index] end
 end
 
-function Children.attach(target: Instance, children: unknown, attached: { Instance }, source: string, invalid: string): ()
+function Children.attach(target: Instance, children: unknown, attached: { Instance }, source: string, invalid: string, owned: boolean): ()
 
 	if children == nil then return end
 
-	if type(children) == 'table' then
+	local validated: { Child } = {}
+
+	if type(children) == 'table' and not isDynamic(children) then
 		local previous = 0
 		local ordered = true
 
@@ -35,18 +60,23 @@ function Children.attach(target: Instance, children: unknown, attached: { Instan
 			if index < previous then ordered = false end
 
 			previous = index
-			collect(child, attached, source, invalid)
+			collect(child, validated, source, invalid, owned)
 		end
 
 		-- Lists with large gaps are not iterated in index order
-		if not ordered then sort(attached, children:: any) end
+		if not ordered then sort(validated, children:: any) end
 	else
-		collect(children, attached, source, invalid)
+		collect(children, validated, source, invalid, owned)
 	end
 
-	for _,instance in attached do
+	for _,child in validated do
 
-		instance.Parent = target
+		if typeof(child) ~= 'Instance' then child.attach(target); continue end
+
+		-- A show earlier in the list may have attached this instance after it was validated
+		assertDetached(child, source)
+		child.Parent = target
+		table.insert(attached, child)
 	end
 end
 
@@ -54,10 +84,10 @@ function Children.detach(target: Instance, attached: { Instance }): ()
 
 	for index = #attached, 1, -1 do
 
-		local instance = attached[index]
-		if instance.Parent ~= target then continue end
+		local child = attached[index]
+		if child.Parent ~= target then continue end
 
-		instance.Parent = nil
+		child.Parent = nil
 	end
 
 	table.clear(attached)

@@ -59,7 +59,6 @@ local function new(className: string): (Props) -> Instance
 		local owner = Ownership.create()
 
 		local success, err = pcall(Ownership.run, owner, function()
-
 			local events: { [string]: Handler }? = nil
 
 			for property, value in props do
@@ -75,7 +74,7 @@ local function new(className: string): (Props) -> Instance
 
 			if children ~= nil then
 				attached = {}
-				Children.attach(instance, children, attached, "new", INVALID_CHILDREN)
+				Children.attach(instance, children, attached, "new", INVALID_CHILDREN, owned)
 			end
 
 			-- Connected after the other properties, so applying them does not fire the handlers
