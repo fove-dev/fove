@@ -125,3 +125,29 @@ test.case("registering cleanup on a disposed owner does not track dependencies",
 
 	stop()
 end)
+
+test.case("computed disposed while checking its dependencies cannot be reused", function(asserts)
+
+	local owner = Ownership.create()
+	local trigger, setTrigger = signal(0)
+	local value: (() -> number)? = nil
+
+	local dependency = computed(function()
+		if trigger() == 1 then Ownership.dispose(owner) end
+
+		return 0
+	end)
+
+	Ownership.run(owner, function() value = computed(function() return dependency() end) end)
+
+	local read = assert(value, "computed is nil")
+	asserts.eq(read(), 0)
+
+	setTrigger(1)
+	pcall(read)
+
+	local success, err = pcall(read)
+
+	asserts.eq(success, false)
+	asserts.strContains(tostring(err), "disposed computed")
+end)

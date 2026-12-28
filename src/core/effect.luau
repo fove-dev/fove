@@ -12,6 +12,7 @@ type EffectNode = Types.Observer & Types.Owner & Types.Job & {
 
 const CLEAN = Graph.CLEAN
 const CHECK = Graph.CHECK
+const CHECKING = Graph.CHECKING
 
 local begin = Graph.begin
 local finish = Graph.finish
@@ -59,7 +60,13 @@ local function update(node: EffectNode, looping: boolean): (boolean, unknown)
 		return false, "Fove: reactive update loop detected"
 	end
 
-	local unchanged = node.state == CHECK and not changed(node)
+	local unchanged = false
+
+	if node.state == CHECK then
+		node.state = CHECKING
+		unchanged = not changed(node)
+	end
+
 	node.state = CLEAN
 
 	if unchanged or node.disposed then return true, nil end

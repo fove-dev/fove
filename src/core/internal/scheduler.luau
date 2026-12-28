@@ -38,7 +38,6 @@ local function insert(job: Job): ()
 	table.insert(queue, low, job)
 end
 
--- Sorting plain numbers avoids calling a comparator for every pair
 local function sort(): ()
 
 	local orders: { number } = table.create(count, 0)

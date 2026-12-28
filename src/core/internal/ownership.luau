@@ -29,7 +29,6 @@ function Ownership.register(dispose: () -> ()): ()
 	owner.disposables = { dispose }
 end
 
--- Runs the registered cleanups and leaves the owner reusable
 function Ownership.clear(owner: Owner): (boolean, unknown)
 
 	local disposables = owner.disposables

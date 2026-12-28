@@ -297,3 +297,155 @@ test.case("computed cleanup runs before it recalculates and not when a reader re
 	setCount(2)
 	asserts.eq(cleanups, 1)
 end)
+
+test.case("computed detects and recovers from cycles that appear after an update", function(asserts)
+
+	for length = 2, 5 do
+
+		local circular, setCircular = signal(false)
+		local values: { () -> number } = {}
+		local runs = 0
+
+		values[1] = computed(function()
+			runs += 1
+
+			if circular() then return values[length]() end
+
+			return 1
+		end)
+
+		for index = 2, length do
+
+			values[index] = computed(function() return values[index - 1]() + 1 end)
+		end
+
+		asserts.eq(values[length](), length)
+
+		runs = 0
+		setCircular(true)
+
+		for index = 1, length do
+
+			local success, err = pcall(values[index])
+
+			asserts.eq(success, false)
+			asserts.strContains(tostring(err), "circular computed dependency")
+		end
+
+		asserts.eq(runs, 1)
+
+		setCircular(false)
+
+		asserts.eq(values[1](), 1)
+		asserts.eq(values[length](), length)
+	end
+end)
+
+test.case("effects are notified when a cycle appears and disappears", function(asserts)
+
+	local circular, setCircular = signal(false)
+	local last: (() -> number)? = nil
+	local results = {}
+
+	local first = computed(function()
+		if circular() then return (last:: () -> number)() end
+
+		return 1
+	end)
+
+	local middle = computed(function() return first() + 1 end)
+
+	last = computed(function() return middle() + 1 end)
+
+	Fove.effect(function()
+		local success, result = pcall(last:: () -> number)
+
+		table.insert(results, if success then tostring(result) else "failed")
+	end)
+
+	setCircular(true)
+	setCircular(false)
+
+	asserts.eq(#results, 3)
+	asserts.eq(results[1], "3")
+	asserts.eq(results[2], "failed")
+	asserts.eq(results[3], "3")
+end)
+
+test.case("computed cleanup errors reach the caller through effects", function(asserts)
+
+	local value, setValue = signal(0)
+
+	local derived = computed(function()
+		Fove.onCleanup(function() error("cleanup failed", 0) end)
+
+		return value()
+	end)
+
+	Fove.effect(function() derived() end)
+
+	local success, err = pcall(setValue, 1)
+
+	asserts.eq(success, false)
+	asserts.eq(err, "cleanup failed")
+end)
+
+test.case("failed computed keeps its error until a dependency changes", function(asserts)
+
+	local value, setValue = signal(0)
+	local runs = 0
+	local failures = 0
+
+	local derived = computed(function()
+		runs += 1
+
+		if value() == 1 then error("bad", 0) end
+
+		return value()
+	end)
+
+	for _=1, 3 do
+
+		Fove.effect(function()
+			local success, err = pcall(derived)
+			if success then return end
+
+			asserts.eq(err, "bad")
+			failures += 1
+		end)
+	end
+
+	runs = 0
+	setValue(1)
+
+	asserts.eq(runs, 1)
+	asserts.eq(failures, 3)
+
+	setValue(2)
+
+	asserts.eq(derived(), 2)
+	asserts.eq(runs, 2)
+end)
+
+test.case("effects see signals written by a computed during the dependency check", function(asserts)
+
+	local source, setSource = signal(0)
+	local trigger, setTrigger = signal(0)
+	local results = {}
+
+	local copy = computed(function() return source() end)
+	local writer = computed(function() setSource(trigger()); return 0 end)
+
+	Fove.effect(function()
+		local value = copy()
+
+		writer()
+		table.insert(results, value)
+	end)
+
+	setTrigger(5)
+	asserts.eq(results[#results], 5)
+
+	setSource(9)
+	asserts.eq(results[#results], 9)
+end)

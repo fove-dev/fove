@@ -36,7 +36,6 @@ function Context.setObserver(observer: Observer?): Observer?
 	return previous
 end
 
--- Effects and computeds own their cleanups, so both contexts change together
 function Context.enter(node: Observer & Owner): (Observer?, Owner?)
 
 	local previousObserver = activeObserver

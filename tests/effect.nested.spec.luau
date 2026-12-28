@@ -125,7 +125,7 @@ test.case("nested effects never observe values rejected by their parent", functi
 
 		if value() ~= 0 then return end
 
-		for _ = 1, 20 do
+		for _=1, 20 do
 
 			effect(function() if value() ~= 0 then staleRuns += 1 end end)
 		end

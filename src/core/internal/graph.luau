@@ -11,8 +11,9 @@ const CLEAN = 0
 const FAILED = 1
 const CHECK = 2
 const DIRTY = 3
-const EVALUATING = 4
-const DISPOSED = 5
+const CHECKING = 4
+const EVALUATING = 5
+const DISPOSED = 6
 
 local getObserver = Context.getObserver
 local enqueue = Scheduler.enqueue
@@ -21,14 +22,14 @@ local lastRun = 0
 
 local Graph = {
 	CLEAN = CLEAN,
-	FAILED = FAILED, -- threw, so the next read tries again
+	FAILED = FAILED, -- threw, and keeps its error until a dependency changes
 	CHECK = CHECK, -- a computed dependency may have changed
 	DIRTY = DIRTY,
+	CHECKING = CHECKING,
 	EVALUATING = EVALUATING,
 	DISPOSED = DISPOSED,
 }
 
--- Removes every dependency from first onwards
 local function trim(observer: Observer, first: number): ()
 
 	local dependencies = observer.dependencies
@@ -103,6 +104,8 @@ local function notify(source: Source, state: number): ()
 		if current > FAILED then
 			if current == CHECK then observer.state = state end
 
+			if current == CHECKING then observer.state = DIRTY end
+
 			continue
 		end
 
@@ -121,7 +124,7 @@ function Graph.confirm(source: Source): ()
 
 	for _,observer in source.subscribers do
 
-		if observer.state ~= CHECK then continue end
+		if observer.state ~= CHECK and observer.state ~= CHECKING then continue end
 
 		observer.state = DIRTY
 	end
@@ -139,17 +142,17 @@ function Graph.changed(observer: Observer): boolean
 
 		local state = source.state
 		if state <= FAILED then continue end
-		if state == DISPOSED then return true end
+		if state > DIRTY then return true end
 
 		local refresh = source.refresh
 		if refresh then refresh(source) end
 
-		if observer.state ~= DIRTY then continue end
+		if observer.state == CHECKING then continue end
 
 		return true
 	end
 
-	return observer.state == DIRTY
+	return observer.state ~= CHECKING
 end
 
 function Graph.begin(observer: Observer): ()

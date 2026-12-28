@@ -90,7 +90,7 @@ local function runGraph(seed: number): string?
 
 		if read(guard) % 3 == 0 then return end
 
-		for _ = 1, random(1, 3) do
+		for _=1, random(1, 3) do
 
 			local other = random(1, total)
 
@@ -111,7 +111,7 @@ local function runGraph(seed: number): string?
 
 		Fove.batch(function()
 
-			for _ = 1, random(1, 3) do
+			for _=1, random(1, 3) do
 
 				local index = random(1, signalCount)
 
@@ -141,6 +141,100 @@ test.case("random graphs match a plain recalculation", function(asserts)
 	for seed = 1, GRAPHS do
 
 		local problem = runGraph(seed)
+		asserts.eq(problem and `seed {seed}: {problem}`, nil)
+	end
+end)
+
+-- References can point anywhere, so cycles appear and disappear as the signals change
+local function runCyclicGraph(seed: number): string?
+
+	math.randomseed(seed)
+
+	local random = math.random
+	local signalCount = random(1, 3)
+	local total = signalCount + random(2, 6)
+
+	local values: { number } = {}
+	local getters: { () -> number } = {}
+	local setters: { (number) -> () } = {}
+	local formulas: { [number]: (Read) -> number } = {}
+	local visiting: { [number]: boolean } = {}
+
+	local function read(index: number): number
+
+		return getters[index]()
+	end
+
+	local function expected(index: number): number
+		if index <= signalCount then return values[index] end
+		if visiting[index] then error("circular", 0) end
+
+		visiting[index] = true
+
+		local success, result = pcall(formulas[index], expected)
+		visiting[index] = nil
+
+		if not success then error(result, 0) end
+
+		return result
+	end
+
+	for index = 1, signalCount do
+
+		values[index] = random(0, 3)
+		getters[index], setters[index] = Fove.signal(values[index])
+	end
+
+	for index = signalCount + 1, total do
+
+		local condition, a, b = random(1, signalCount), random(1, total), random(1, total)
+		local kind = random(1, 3)
+
+		local function formula(get: Read): number
+			if kind == 1 then return (get(a) + 1) % 5 end
+			if kind == 2 then return if get(condition) % 2 == 0 then get(a) else get(b) end
+
+			return if get(condition) > 1 then get(a) % 3 else 1
+		end
+
+		formulas[index] = formula
+		getters[index] = Fove.computed(function() return formula(read) end)
+	end
+
+	local function observe(get: Read, index: number): string
+		local success, result = pcall(get, index)
+
+		return if success then tostring(result) else "failed"
+	end
+
+	local observed = random(1, total)
+	local seen = ""
+
+	local stop = Fove.effect(function() seen = observe(read, observed) end)
+
+	for _=1, random(3, 10) do
+
+		local changed = random(1, signalCount)
+
+		values[changed] = random(0, 3)
+		setters[changed](values[changed])
+
+		if seen ~= observe(expected, observed) then return "an effect kept an outdated value" end
+
+		local index = random(1, total)
+		if observe(read, index) ~= observe(expected, index) then return "a read returned an outdated value" end
+	end
+
+	stop()
+
+	return nil
+end
+
+test.case("random graphs with cycles match a plain recalculation", function(asserts)
+
+	for seed = 1, GRAPHS do
+
+		local problem = runCyclicGraph(seed)
 		asserts.eq(problem and `seed {seed}: {problem}`, nil)
 	end
 end)
