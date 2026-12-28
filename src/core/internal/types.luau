@@ -14,7 +14,7 @@ export type Observer = {
 	cursor: number, -- dependencies confirmed by the current run
 	run: number,
 	state: number,
-	order: number, -- zero for computeds, since only effects are scheduled
+	order: number,
 }
 
 export type Owner = {

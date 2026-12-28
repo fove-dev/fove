@@ -104,7 +104,6 @@ test.case("parents run before nested effects queued earlier", function(asserts)
 		effect(function() table.insert(lengths, #(name():: string)) end)
 	end)
 
-	-- The nested effect is queued first, but its branch no longer exists
 	batch(function()
 		setName(nil)
 

@@ -50,7 +50,6 @@ local function new(className: string): (Props) -> Instance
 		local writable = instance:: any
 		local owned = Context.getOwner() ~= nil
 
-		-- Owns the bindings of this instance so a failed construction can dispose them
 		local owner = Ownership.create()
 
 		local success, err = pcall(Ownership.run, owner, function()

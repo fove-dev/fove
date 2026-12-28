@@ -5,7 +5,6 @@ local Fove = require(`../src`)
 
 const GRAPHS = 1500
 
--- Each kind covers one behavior: shared dependencies, dynamic dependencies, unchanged values and cached errors
 const KINDS = { "sum", "branch", "parity", "failing" }
 
 const CYCLIC_KINDS = { "increment", "branch", "gate" }
@@ -200,7 +199,6 @@ local function runCyclicGraph(seed: number): string?
 		getters[index] = Fove.computed(function() return formula(read) end)
 	end
 
-	-- Any other error, such as a stack overflow, stays visible and fails the comparison
 	local function observe(get: Read, index: number): string
 		local success, result = pcall(get, index)
 		if success then return `{type(result)} {result}` end

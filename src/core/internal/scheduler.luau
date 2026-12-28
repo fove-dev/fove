@@ -108,7 +108,6 @@ local function drain(): ()
 	end
 end
 
--- Returns the first error instead of throwing, so callers can decide which error takes precedence
 function Scheduler.flush(): (boolean, unknown)
 
 	if flushing or batchDepth > 0 or count == 0 then return true, nil end

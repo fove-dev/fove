@@ -129,7 +129,6 @@ case("failed construction disposes reactive properties and preserves the error",
 	local runs = 0
 	local expectedError = "Parent getter failed"
 
-	-- Parent is applied last, so the Text binding exists when it fails
 	local success, err = pcall(mount, nil:: any, function()
 
 		new 'TextLabel' {
