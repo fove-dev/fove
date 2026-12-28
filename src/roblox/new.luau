@@ -38,7 +38,7 @@ local function new(className: string): (Props) -> Instance
 
 			for property, value in props do
 
-				if property == "Parent" then continue end
+				if property == 'Parent' then continue end
 
 				apply(writable, property, value, owned)
 			end
@@ -46,7 +46,7 @@ local function new(className: string): (Props) -> Instance
 			local parent = props.Parent
 			if parent == nil then return end
 
-			apply(writable, "Parent", parent, owned)
+			apply(writable, 'Parent', parent, owned)
 		end)
 
 		if not success then
