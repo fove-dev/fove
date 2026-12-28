@@ -30,6 +30,36 @@ case("children are attached in order and nil entries are skipped", function()
 	frame:Destroy()
 end)
 
+case("lists with large gaps keep the order of their indexes", function()
+
+	local function createList(): { [number]: Instance }
+		local list = {}
+
+		for _,index in { 1, 3, 10, 12 } do list[index] = new 'Folder' { Name = tostring(index) } end
+
+		return list
+	end
+
+	local function getOrder(parent: Instance): string
+		local names = {}
+
+		for _,child in parent:GetChildren() do table.insert(names, child.Name) end
+
+		return table.concat(names, ",")
+	end
+
+	local target = Instance.new('Folder')
+	local root = mount(target, function() return createList() end)
+	local folder = new 'Folder' { children = createList() }
+
+	assert(getOrder(target) == "1,3,10,12", "mount should follow the indexes")
+	assert(getOrder(folder) == "1,3,10,12", "new should follow the indexes")
+
+	root:destroy()
+	target:Destroy()
+	folder:Destroy()
+end)
+
 case("children accepts a single instance", function()
 
 	local corner = new 'UICorner' {}
@@ -95,6 +125,10 @@ case("invalid children fail and leave valid instances detached", function()
 	local scenarios: { { children: any, message: string } } = {
 		{ children = { child, "text" }, message = "new children must be" },
 		{ children = { named = child }, message = "new children must be" },
+		{ children = { [0] = child }, message = "new children must be" },
+		{ children = { [-1] = child }, message = "new children must be" },
+		{ children = { [1.5] = child }, message = "new children must be" },
+		{ children = { [math.huge] = child }, message = "new children must be" },
 		{ children = function() return child end, message = "new children must be" },
 		{ children = { child, child }, message = "more than once" },
 		{ children = { child, attached }, message = "already has a Parent" },

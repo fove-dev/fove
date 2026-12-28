@@ -13,17 +13,33 @@ local function collect(child: unknown, attached: { Instance }, source: string, i
 	table.insert(attached, child)
 end
 
+local function sort(attached: { Instance }, children: { [number]: Instance }): ()
+
+	local indexes: { [Instance]: number } = {}
+	for index, child in children do indexes[child] = index end
+
+	table.sort(attached, function(a, b) return indexes[a] < indexes[b] end)
+end
+
 function Children.attach(target: Instance, children: unknown, attached: { Instance }, source: string, invalid: string): ()
 
 	if children == nil then return end
 
 	if type(children) == 'table' then
-		for key, child in children do
+		local previous = 0
+		local ordered = true
 
-			if type(key) ~= 'number' then error(invalid, 0) end
+		for index, child in children do
 
+			if type(index) ~= 'number' or index < 1 or index % 1 ~= 0 then error(invalid, 0) end
+			if index < previous then ordered = false end
+
+			previous = index
 			collect(child, attached, source, invalid)
 		end
+
+		-- Lists with large gaps are not iterated in index order
+		if not ordered then sort(attached, children:: any) end
 	else
 		collect(children, attached, source, invalid)
 	end

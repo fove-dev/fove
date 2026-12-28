@@ -136,3 +136,79 @@ test.case("closing a story runs its cleanups and stops listening to the controls
 	asserts.eq(change({ text = "Second" }), false)
 	asserts.eq(runs, 1)
 end)
+
+test.case("a story that fails to subscribe leaves nothing running", function(asserts)
+
+	local props = createProps({}, {})
+	local value, setValue = Fove.signal(0)
+	local runs = 0
+
+	props.subscribe = function(): () -> () error("subscribe failed", 0) end
+
+	local result = story (function() effect(function() value(); runs += 1 end) end) {}
+	local success, err = pcall(result.render, props)
+
+	local previousRuns = runs
+	setValue(1)
+
+	asserts.eq(success, false)
+	asserts.eq(err, "subscribe failed")
+	asserts.eq(runs, previousRuns)
+end)
+
+test.case("a story that fails to unsubscribe still disposes its component", function(asserts)
+
+	local props = createProps({}, {})
+	local value, setValue = Fove.signal(0)
+	local runs = 0
+	local unsubscriptions = 0
+
+	props.subscribe = function(): () -> ()
+
+		return function(): () unsubscriptions += 1; error("unsubscribe failed", 0) end
+	end
+
+	local result = story (function() effect(function() value(); runs += 1 end) end) {}
+	local unmount = result.render(props)
+
+	local success, err = pcall(unmount)
+	setValue(1)
+
+	asserts.eq(success, false)
+	asserts.eq(err, "unsubscribe failed")
+	asserts.eq(runs, 1)
+
+	unmount()
+
+	asserts.eq(unsubscriptions, 1)
+end)
+
+test.case("closing a story unsubscribes even when a component cleanup fails", function(asserts)
+
+	local props = createProps({}, {})
+	local unsubscriptions = 0
+
+	props.subscribe = function(): () -> ()
+
+		return function(): () unsubscriptions += 1; error("unsubscribe failed", 0) end
+	end
+
+	local result = story (function() Fove.onCleanup(function() error("cleanup failed", 0) end) end) {}
+	local success, err = pcall(result.render(props))
+
+	asserts.eq(success, false)
+	asserts.eq(err, "cleanup failed")
+	asserts.eq(unsubscriptions, 1)
+end)
+
+test.case("a component that fails to render does not stay subscribed", function(asserts)
+
+	local props, change = createProps({ text = {} }, { text = "First" })
+
+	local result = story (function() error("render failed", 0) end) { text = "First" }
+	local success, err = pcall(result.render, props)
+
+	asserts.eq(success, false)
+	asserts.eq(err, "render failed")
+	asserts.eq(change({ text = "Second" }), false)
+end)

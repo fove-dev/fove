@@ -2,6 +2,7 @@
 
 local signal = require(`../core/signal`)
 local batch = require(`../core/batch`)
+local onCleanup = require(`../core/onCleanup`)
 local mount = require(`./mount`)
 
 type Controls = { [string]: any }
@@ -46,18 +47,18 @@ local function story(component: Component): (controls: Controls) -> Story
 
 	local function render(props: Props): () -> ()
 		local controls, update = bind(props.converted, props.controls)
-		local root = mount(props.target, function() return component(controls) end)
 
-		local unsubscribe = props.subscribe(function(values)
+		local root = mount(props.target, function()
 
-			batch(function() update(values) end)
+			onCleanup(props.subscribe(function(values)
+
+				batch(function() update(values) end)
+			end))
+
+			return component(controls)
 		end)
 
-		return function()
-			unsubscribe()
-
-			root:destroy()
-		end
+		return function() root:destroy() end
 	end
 
 	return function(controls: Controls): Story return { controls = controls, render = render } end
