@@ -1,7 +1,7 @@
 --!strict
 
 -- Tests that depend on native Roblox Instances. They are not discovered by `lute test`
--- Run from the Roblox Studio command bar: require(game.ReplicatedStorage.FoveTests)()
+-- Run from the Roblox Studio command bar: require(game.ReplicatedStorage.Modules.FoveTests)()
 
 type Case = { name: string, run: () -> () }
 
