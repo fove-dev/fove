@@ -73,7 +73,7 @@ function Children.attach(target: Instance, children: unknown, attached: { Instan
 
 		if typeof(child) ~= 'Instance' then child.attach(target); continue end
 
-		-- A show earlier in the list may have attached this instance after it was validated
+		-- An earlier show may have already attached this instance
 		assertDetached(child, source)
 		child.Parent = target
 		table.insert(attached, child)

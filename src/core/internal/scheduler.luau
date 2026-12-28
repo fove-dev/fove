@@ -23,7 +23,6 @@ local Scheduler = {}
 
 local function insert(job: Job): ()
 
-	-- Entries up to position have already been taken by the current flush
 	local low = position + 1
 	local high = count + 1
 
@@ -66,7 +65,7 @@ function Scheduler.nextOrder(): number
 	return lastOrder
 end
 
--- Lower orders run first. Effects are ordered by creation, so a parent disposes its nested effects before they can run stale
+-- Parents must dispose nested effects before they run stale
 function Scheduler.enqueue(job: Job): ()
 
 	if count > position and queue[count].order > job.order then

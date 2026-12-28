@@ -28,7 +28,7 @@ local confirm = Graph.confirm
 local enter = Context.enter
 local restore = Context.restore
 
--- Never equal to a calculated value, so the first success always counts as a change
+-- A computed can return nil, so nil cannot mean "no value"
 const NO_VALUE = table.freeze({})
 const DISPOSED_READ = "cannot read a disposed computed"
 
@@ -160,7 +160,7 @@ local function computed<T>(callback: () -> T): () -> T
 		if state == EVALUATING then error("circular computed dependency detected", 2) end
 		if state == CLEAN then return node.value end
 
-		-- The error stays cached until a dependency changes. Without dependencies nothing would clear it
+		-- Retry on read when no dependency can invalidate the error
 		if state == FAILED and #node.dependencies > 0 then error(node.err, 0) end
 
 		local success, err = refresh(node)

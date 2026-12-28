@@ -60,7 +60,6 @@ local function trim(observer: Observer, first: number): ()
 	end
 end
 
--- Reading the same dependencies in the same order keeps the existing edges, which also keeps subscribers in creation order
 function Graph.track(source: Source): ()
 
 	local observer = getObserver()

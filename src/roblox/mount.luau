@@ -31,7 +31,7 @@ local function mount(target: Instance, callback: () -> ...Children?): Root
 
 	local success, err = pcall(Ownership.run, owner, function()
 
-		-- Registered first so it runs last: owned instances are destroyed before external ones are detached
+		-- Registered first so it runs last, after owned instances are destroyed
 		Ownership.register(function()
 
 			Children.detach(target, attached)
