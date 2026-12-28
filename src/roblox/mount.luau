@@ -1,12 +1,13 @@
 --!strict
 
 local Ownership = require(`../core/internal/ownership`)
+local untrack = require(`../core/untrack`)
 
 export type Root = {
 	destroy: (self: Root) -> (),
 }
 
-type Children = Instance | { Instance }
+export type Children = Instance | { Instance } | { Instance? }
 
 const INVALID_RETURN = "mount callback must return an Instance, an array of Instances or nil"
 
@@ -19,6 +20,7 @@ local function collect(child: unknown, attached: { Instance }): ()
 
 	if typeof(child) ~= 'Instance' then error(INVALID_RETURN, 0) end
 	if child.Parent ~= nil then error(`mount cannot attach {child:GetFullName()} because it already has a Parent`, 0) end
+	if table.find(attached, child) then error(`mount cannot attach {child:GetFullName()} more than once`, 0) end
 
 	table.insert(attached, child)
 end
@@ -29,7 +31,12 @@ local function attach(target: Instance, children: unknown, count: number, attach
 	if children == nil then return end
 
 	if type(children) == 'table' then
-		for _,child in children do collect(child, attached) end
+		for key, child in children do
+
+			if type(key) ~= 'number' then error(INVALID_RETURN, 0) end
+
+			collect(child, attached)
+		end
 	else
 		collect(children, attached)
 	end
@@ -76,7 +83,7 @@ local function mount(target: Instance, callback: () -> ...Children?): Root
 			detach(target, attached)
 		end)
 
-		count, children = capture(callback())
+		count, children = capture(untrack(callback))
 	end)
 
 	if success then success, err = pcall(attach, target, children, count, attached) end

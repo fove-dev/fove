@@ -254,3 +254,58 @@ test.case("failed mounts do not dispose other roots", function(asserts)
 
 	asserts.eq(cleanups, 1)
 end)
+
+test.case("reads in a mount callback do not subscribe the surrounding effect", function(asserts)
+
+	local value, setValue = signal(0)
+	local outer, setOuter = signal(0)
+	local mounts = 0
+	local seen = 0
+
+	local stop = effect(function()
+		outer()
+
+		mount(nil:: any, function()
+			mounts += 1
+
+			value()
+
+			effect(function() seen = value() end)
+		end)
+	end)
+
+	setValue(1)
+
+	asserts.eq(mounts, 1)
+	asserts.eq(seen, 1)
+
+	setOuter(1)
+
+	asserts.eq(mounts, 2)
+
+	stop()
+end)
+
+test.case("nested roots remain independent", function(asserts)
+
+	local value, setValue = signal(0)
+	local runs = 0
+	local inner: { destroy: (any) -> () }? = nil
+
+	local outer = mount(nil:: any, function()
+		inner = mount(nil:: any, function()
+
+			effect(function() value(); runs += 1 end)
+		end)
+	end)
+
+	outer:destroy()
+
+	setValue(1)
+	asserts.eq(runs, 2)
+
+	assert(inner, "inner root is nil"):destroy()
+
+	setValue(2)
+	asserts.eq(runs, 2)
+end)

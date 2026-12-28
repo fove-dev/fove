@@ -306,4 +306,65 @@ case("external instances moved after mounting are left in place", function()
 	container:Destroy()
 end)
 
+case("nil entries are skipped and the order is preserved", function()
+
+	local container, target = createTarget()
+	local visible = false
+
+	local root = mount(target, function()
+
+		return {
+			new 'Frame' {},
+			if visible then new 'ImageLabel' {} else nil,
+			new 'TextLabel' {},
+			if visible then new 'ImageLabel' {} else nil,
+		}
+	end)
+
+	local children = target:GetChildren()
+	assert(#children == 2, "nil entries should be skipped")
+	assert(children[1].ClassName == 'Frame' and children[2].ClassName == 'TextLabel', "instances should keep their order")
+
+	root:destroy()
+	container:Destroy()
+end)
+
+case("returning a dictionary fails and rolls back", function()
+
+	local container, target = createTarget()
+	local frame: Instance
+
+	local success, err = pcall(mount, target, function()
+		frame = new 'Frame' {}
+
+		return { title = frame }:: any
+	end)
+
+	assert(not success, "mount should fail")
+	assert(string.find(tostring(err), "an array of Instances", 1, true) ~= nil, "the error should explain the expected value")
+	assert(#target:GetChildren() == 0, "nothing should be attached")
+	assert(isDestroyed(frame), "owned instances should be destroyed")
+
+	container:Destroy()
+end)
+
+case("returning the same instance twice fails and rolls back", function()
+
+	local container, target = createTarget()
+	local frame: Instance
+
+	local success, err = pcall(mount, target, function()
+		frame = new 'Frame' {}
+
+		return { frame, new 'TextLabel' {}, frame }
+	end)
+
+	assert(not success, "mount should fail")
+	assert(string.find(tostring(err), "more than once", 1, true) ~= nil, "the error should explain the conflict")
+	assert(#target:GetChildren() == 0, "nothing should be attached")
+	assert(isDestroyed(frame), "owned instances should be destroyed")
+
+	container:Destroy()
+end)
+
 return cases
