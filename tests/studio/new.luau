@@ -185,4 +185,131 @@ case("callback members receive the function inside an owner", function()
 	root:destroy()
 end)
 
+case("events call their handler with the event arguments", function()
+
+	local received = {}
+	local bindable = new 'BindableEvent' {
+		Event = function(...) table.insert(received, { ... }) end,
+	}:: BindableEvent
+
+	assert(#received == 0, "the handler should not run while the instance is created")
+
+	bindable:Fire("First", 2)
+	task.wait()
+
+	assert(#received == 1, "the handler should run once per event")
+	assert(received[1][1] == "First" and received[1][2] == 2, "the handler should receive the event arguments")
+
+	bindable:Destroy()
+end)
+
+case("applying properties does not fire event handlers", function()
+
+	local runs = 0
+
+	local label = new 'TextLabel' {
+		Changed = function() runs += 1 end,
+		Name = "Label",
+		Text = "First",
+	}:: TextLabel
+
+	task.wait()
+	assert(runs == 0, "the initial properties should not fire the handler")
+
+	label.Text = "Second"
+	task.wait()
+	assert(runs > 0, "later changes should fire the handler")
+
+	label:Destroy()
+end)
+
+case("destroying a root stops event handlers", function()
+
+	local runs = 0
+	local bindable: BindableEvent
+
+	local root = mount(nil:: any, function()
+		bindable = new 'BindableEvent' { Event = function() runs += 1 end }:: BindableEvent
+	end)
+
+	bindable:Fire()
+	task.wait()
+	assert(runs == 1, "the handler should run while the root is mounted")
+
+	root:destroy()
+
+	bindable:Fire()
+	task.wait()
+	assert(runs == 1, "the handler should stop with the root")
+end)
+
+case("Destroying handlers run when the root is destroyed", function()
+
+	local runs = 0
+
+	local root = mount(nil:: any, function()
+		new 'Frame' { Destroying = function() runs += 1 end }
+	end)
+
+	root:destroy()
+	task.wait()
+
+	assert(runs == 1, "the handler should run once")
+end)
+
+case("handlers fired by a reactive property are not tracked by it", function()
+
+	local text, setText = signal("First")
+	local other, setOther = signal(0)
+	local runs = 0
+	local reads = 0
+
+	local root = mount(nil:: any, function()
+		new 'TextLabel' {
+			Text = function() runs += 1; return text() end,
+			Changed = function() other(); reads += 1 end,
+		}
+	end)
+
+	setText("Second")
+	task.wait()
+
+	assert(runs == 2, "the binding should follow its own signal")
+	assert(reads > 0, "the handler should run")
+
+	setOther(1)
+	assert(runs == 2, "the binding should ignore what the handler reads")
+
+	root:destroy()
+end)
+
+case("handlers that yield do not affect the effect that fired them", function()
+
+	local other, setOther = signal(0)
+	local runs = 0
+	local finished = false
+
+	local bindable = new 'BindableEvent' {
+		Event = function() task.wait(); finished = true end,
+	}:: BindableEvent
+
+	local root = mount(nil:: any, function()
+		Fove.effect(function()
+			runs += 1
+			if runs == 1 then bindable:Fire() end
+
+			other()
+		end)
+	end)
+
+	setOther(1)
+	assert(runs == 2, "the effect should keep tracking after the handler yields")
+
+	task.wait(0.1)
+	assert(finished, "the handler should finish")
+
+	root:destroy()
+	bindable:Destroy()
+end)
+
 return cases

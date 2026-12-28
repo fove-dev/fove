@@ -5,23 +5,42 @@ local Context = require(`../core/internal/context`)
 local effect = require(`../core/effect`)
 
 type Props = { [string]: unknown }
+type Handler = (...any) -> ()
 
 local function read(instance: any, property: string): unknown
 
 	return instance[property]
 end
 
-local function apply(instance: any, property: string, value: unknown, owned: boolean): ()
+-- An event can fire in the middle of an effect, which must not track what the handler reads or own what it creates
+local function isolate(handler: Handler): Handler
+	return function(...: any): ()
+		local observer = Context.setObserver(nil)
+		local owner = Context.setOwner(nil)
+		if observer == nil and owner == nil then handler(...); return end
 
-	if type(value) ~= 'function' then instance[property] = value; return end
+		-- Returns as soon as the handler yields, so the effect never continues without its context
+		task.spawn(handler, ...)
+		Context.restore(observer, owner)
+	end
+end
+
+local function apply(instance: any, property: string, value: unknown, owned: boolean): Handler?
+
+	if type(value) ~= 'function' then instance[property] = value; return nil end
+
+	local readable, current = pcall(read, instance, property)
 
 	-- Callback members such as OnInvoke cannot be read, so they receive the function itself
-	if not pcall(read, instance, property) then instance[property] = value; return end
+	if not readable then instance[property] = value; return nil end
+	if typeof(current) == 'RBXScriptSignal' then return value:: Handler end
 
 	if not owned then error(`new cannot bind {property} without an owner`, 0) end
 
 	local getter = value:: () -> unknown
 	effect(function() instance[property] = getter() end)
+
+	return nil
 end
 
 local function new(className: string): (Props) -> Instance
@@ -36,11 +55,22 @@ local function new(className: string): (Props) -> Instance
 
 		local success, err = pcall(Ownership.run, owner, function()
 
+			local events: { [string]: Handler }? = nil
+
 			for property, value in props do
 
 				if property == 'Parent' then continue end
 
-				apply(writable, property, value, owned)
+				local handler = apply(writable, property, value, owned)
+				if handler == nil then continue end
+
+				events = events or {}
+				events[property] = handler
+			end
+
+			-- Connected after the other properties, so applying them does not fire the handlers
+			if events then
+				for event, handler in events do writable[event]:Connect(isolate(handler)) end
 			end
 
 			local parent = props.Parent
