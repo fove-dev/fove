@@ -5,6 +5,11 @@ local Fove = require(`../src`)
 
 const GRAPHS = 1500
 
+-- Each kind covers one behavior: shared dependencies, dynamic dependencies, unchanged values and cached errors
+const KINDS = { "sum", "branch", "parity", "failing" }
+
+const CYCLIC_KINDS = { "increment", "branch", "gate" }
+
 type Read = (index: number) -> number
 
 -- Builds random graphs and compares every effect and computed with a plain recalculation from the signal values
@@ -22,7 +27,6 @@ local function runGraph(seed: number): string?
 	local formulas: { [number]: (Read) -> number } = {}
 
 	local function read(index: number): number
-
 		return getters[index]()
 	end
 
@@ -40,15 +44,15 @@ local function runGraph(seed: number): string?
 
 	for index = signalCount + 1, total do
 
-		local a, b, c = random(1, index - 1), random(1, index - 1), random(1, index - 1)
-		local kind = random(1, 4)
+		local first, second, third = random(1, index - 1), random(1, index - 1), random(1, index - 1)
+		local kind = KINDS[random(1, #KINDS)]
 
 		local function formula(get: Read): number
-			if kind == 1 then return get(a) + get(b) end
-			if kind == 2 then return if get(a) % 2 == 0 then get(b) else get(c) end
-			if kind == 3 then return get(a) % 2 end
+			if kind == "sum" then return get(first) + get(second) end
+			if kind == "branch" then return if get(first) % 2 == 0 then get(second) else get(third) end
+			if kind == "parity" then return get(first) % 2 end
 
-			local value = get(a)
+			local value = get(first)
 			if value % 5 == 3 then error(`failed {index}`, 0) end
 
 			return value + 1
@@ -77,7 +81,6 @@ local function runGraph(seed: number): string?
 
 		table.insert(effects, entry)
 		table.insert(stops, Fove.effect(function()
-
 			entry.runs += 1
 			entry.seen = observe(read, entry.first, entry.second)
 		end))
@@ -87,7 +90,6 @@ local function runGraph(seed: number): string?
 	local guard = random(1, signalCount)
 
 	table.insert(stops, Fove.effect(function()
-
 		if read(guard) % 3 == 0 then return end
 
 		for _=1, random(1, 3) do
@@ -110,7 +112,6 @@ local function runGraph(seed: number): string?
 		for index, entry in effects do previousRuns[index] = entry.runs end
 
 		Fove.batch(function()
-
 			for _=1, random(1, 3) do
 
 				local index = random(1, signalCount)
@@ -161,13 +162,12 @@ local function runCyclicGraph(seed: number): string?
 	local visiting: { [number]: boolean } = {}
 
 	local function read(index: number): number
-
 		return getters[index]()
 	end
 
 	local function expected(index: number): number
 		if index <= signalCount then return values[index] end
-		if visiting[index] then error("circular", 0) end
+		if visiting[index] then error("circular computed dependency detected", 0) end
 
 		visiting[index] = true
 
@@ -187,24 +187,27 @@ local function runCyclicGraph(seed: number): string?
 
 	for index = signalCount + 1, total do
 
-		local condition, a, b = random(1, signalCount), random(1, total), random(1, total)
-		local kind = random(1, 3)
+		local condition, first, second = random(1, signalCount), random(1, total), random(1, total)
+		local kind = CYCLIC_KINDS[random(1, #CYCLIC_KINDS)]
 
 		local function formula(get: Read): number
-			if kind == 1 then return (get(a) + 1) % 5 end
-			if kind == 2 then return if get(condition) % 2 == 0 then get(a) else get(b) end
+			if kind == "increment" then return (get(first) + 1) % 5 end
+			if kind == "branch" then return if get(condition) % 2 == 0 then get(first) else get(second) end
 
-			return if get(condition) > 1 then get(a) % 3 else 1
+			return if get(condition) > 1 then get(first) % 3 else 1
 		end
 
 		formulas[index] = formula
 		getters[index] = Fove.computed(function() return formula(read) end)
 	end
 
+	-- Any other error, such as a stack overflow, stays visible and fails the comparison
 	local function observe(get: Read, index: number): string
 		local success, result = pcall(get, index)
+		if success then return `{type(result)} {result}` end
+		if string.find(tostring(result), "circular computed dependency detected", 1, true) then return "circular" end
 
-		return if success then tostring(result) else "failed"
+		return `unexpected error: {result}`
 	end
 
 	local observed = random(1, total)

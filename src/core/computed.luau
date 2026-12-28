@@ -8,6 +8,7 @@ local Types = require(`./internal/types`)
 type ComputedNode = Types.Source & Types.Observer & Types.Owner & {
 	value: any,
 	err: unknown,
+	checking: boolean,
 	callback: () -> any,
 }
 
@@ -29,6 +30,7 @@ local restore = Context.restore
 
 -- Never equal to a calculated value, so the first success always counts as a change
 const NO_VALUE = table.freeze({})
+const DISPOSED_READ = "cannot read a disposed computed"
 
 local function fail(node: ComputedNode, err: unknown): (boolean, unknown)
 
@@ -49,6 +51,7 @@ local function evaluate(node: ComputedNode): (boolean, unknown)
 	if node.disposables then
 		local success, err = Ownership.clear(node)
 		if not success then return fail(node, err) end
+		if node.disposed then return fail(node, DISPOSED_READ) end
 	end
 
 	begin(node)
@@ -60,8 +63,10 @@ local function evaluate(node: ComputedNode): (boolean, unknown)
 
 	if node.disposed then Graph.detach(node) else finish(node) end
 	if not success then return fail(node, result) end
+	if node.disposed then return fail(node, DISPOSED_READ) end
 
-	if not node.disposed then node.state = CLEAN end
+	node.state = CLEAN
+
 	if node.value == result then return true, nil end
 
 	node.value = result
@@ -75,11 +80,20 @@ local function refresh(node: ComputedNode): (boolean, unknown)
 	if node.state == CHECK then
 		node.state = CHECKING
 
-		if not changed(node) then node.state = if node.value == NO_VALUE then FAILED else CLEAN end
+		-- Kept apart from the state, which a cleanup can change to DIRTY while this check is still running
+		local previousChecking = node.checking
+		node.checking = true
 
-		-- A read during the check may have already recalculated or disposed it
-		if node.state == CLEAN or node.state == DISPOSED then return true, nil end
+		local hasChanged = changed(node)
+		node.checking = previousChecking
+
+		if not hasChanged then node.state = if node.value == NO_VALUE then FAILED else CLEAN end
+
+		-- A read during the check may have already recalculated it
+		if node.state == CLEAN then return true, nil end
 		if node.state == FAILED then return false, node.err end
+
+		if node.state == DISPOSED then return fail(node, node.err) end
 	end
 
 	return evaluate(node)
@@ -104,6 +118,7 @@ local function computed<T>(callback: () -> T): () -> T
 		state = DIRTY,
 		value = NO_VALUE,
 		err = nil:: unknown,
+		checking = false,
 		callback = callback,
 		refresh = refresh,
 	}
@@ -113,18 +128,32 @@ local function computed<T>(callback: () -> T): () -> T
 		if node.disposed then return end
 		node.disposed = true
 		node.state = DISPOSED
+		node.err = DISPOSED_READ
 
 		Graph.detach(node)
 
 		local success, err = Ownership.clear(node)
-		if not success then error(err, 0) end
+		if success then return end
+
+		-- The read waiting for the check would otherwise only report the disposal
+		if node.checking then node.err = err end
+
+		error(err, 0)
 	end)
 
 	local function get(): T
 
 		local state = node.state
+		if state == DISPOSED then
+			local err = node.err
+			if err == DISPOSED_READ then error(DISPOSED_READ, 2) end
 
-		if state == DISPOSED then error("cannot read a disposed computed", 2) end
+			-- It failed while a reader was being checked, so this is the first read that can report the error
+			node.err = DISPOSED_READ
+			track(node)
+
+			error(err, 0)
+		end
 
 		-- Tracked before failing, so a computed inside a cycle is notified when the cycle disappears
 		track(node)
@@ -135,9 +164,10 @@ local function computed<T>(callback: () -> T): () -> T
 		if state == FAILED and #node.dependencies > 0 then error(node.err, 0) end
 
 		local success, err = refresh(node)
-		if not success then error(err, 0) end
+		if success then return node.value end
+		if node.disposed then node.err = DISPOSED_READ end
 
-		return node.value
+		error(err, 0)
 	end
 
 	return get
