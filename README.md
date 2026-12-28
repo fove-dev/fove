@@ -23,8 +23,9 @@ Fove is currently in early development.
 A button that counts its clicks:
 
 ```luau
-local Players = game:GetService('Players')
 local ReplicatedStorage = game:GetService('ReplicatedStorage')
+local Players = game:GetService('Players')
+
 local Fove = require(ReplicatedStorage.Modules.Fove)
 
 local signal = Fove.signal
@@ -65,6 +66,7 @@ root:destroy()
 
 ```luau
 local ReplicatedStorage = game:GetService('ReplicatedStorage')
+
 local Fove = require(ReplicatedStorage.Modules.Fove)
 
 local story = Fove.story
