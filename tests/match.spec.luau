@@ -300,6 +300,29 @@ test.case("a component cleanup that changes the value only creates the final cas
 	root:destroy()
 end)
 
+test.case("a cleanup registered by a component cleanup fails the update that removed it", function(asserts)
+
+	local page, setPage = signal("Shop")
+	local events, create = createLog()
+
+	local function Shop()
+		Fove.onCleanup(function()
+
+			Fove.onCleanup(function() error("cleanup failed", 0) end)
+		end)
+	end
+
+	local root = mount(nil:: any, function() return match(page, { Shop = Shop, Settings = create("settings") }) end)
+
+	local success, err = pcall(setPage, "Settings")
+
+	asserts.eq(success, false)
+	asserts.eq(err, "cleanup failed")
+	asserts.eq(#events, 0)
+
+	root:destroy()
+end)
+
 test.case("a matched component that destroys the root leaves nothing behind", function(asserts)
 
 	local page, setPage = signal("Shop")

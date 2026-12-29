@@ -36,7 +36,11 @@ function Ownership.clear(owner: Owner): (boolean, unknown)
 
 	owner.disposables = false
 
-	local previous = Context.setObserver(nil)
+	-- What a cleanup creates ends with it, instead of joining the owner that happens to be active
+	local temporary = Ownership.create()
+
+	local previousObserver = Context.setObserver(nil)
+	local previousOwner = Context.setOwner(temporary)
 
 	local firstError: any = nil
 	local failed: boolean = false
@@ -44,13 +48,19 @@ function Ownership.clear(owner: Owner): (boolean, unknown)
 	for index = #disposables, 1, -1 do
 
 		local success, err = pcall(disposables[index])
+
+		if temporary.disposables then
+			local nestedSuccess, nestedErr = Ownership.clear(temporary)
+			if success then success, err = nestedSuccess, nestedErr end
+		end
+
 		if success or failed then continue end
 
 		failed = true
 		firstError = err
 	end
 
-	Context.setObserver(previous)
+	Context.restore(previousObserver, previousOwner)
 
 	return not failed, firstError
 end
