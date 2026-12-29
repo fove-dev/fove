@@ -43,7 +43,7 @@ case("story renders into the target, follows its controls and cleans up", functi
 	assert(button and button.Text == "Buy", "the component should use the initial value")
 	assert(listener, "the story should listen to its controls")
 
-	listener({ text = "Sell" })
+	listener { text = "Sell" }
 
 	assert(target:FindFirstChildOfClass('TextButton') == button, "the component should not be created again")
 	assert(button.Text == "Sell", "the component should follow the control")
