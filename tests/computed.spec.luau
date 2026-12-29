@@ -493,6 +493,224 @@ test.case("failed computed keeps its error until a dependency changes", function
 	asserts.eq(runs, 2)
 end)
 
+test.case("an update reports a computed that fails before reading its dependencies", function(asserts)
+
+	for _,readsOther in { false, true } do
+
+		local value, setValue = signal(1)
+		local other, setOther = signal(1)
+		local runs = 0
+
+		local derived = computed(function()
+			runs += 1
+			if runs == 2 then error("bad", 0) end
+
+			return value()
+		end)
+
+		Fove.effect(function()
+			if readsOther then other() end
+
+			derived()
+		end)
+
+		local success, err = pcall(Fove.batch, function()
+			setValue(2)
+			setOther(2)
+		end)
+
+		asserts.eq(success, false)
+		asserts.eq(err, "bad")
+		asserts.eq(runs, 2)
+	end
+end)
+
+test.case("readers recover from a computed that failed before reading its dependencies", function(asserts)
+
+	local value, setValue = signal(1)
+	local failing = false
+	local runs = 0
+
+	local derived = computed(function()
+		runs += 1
+
+		if failing then
+			failing = false
+			error("bad", 0)
+		end
+
+		return value()
+	end)
+
+	local results = { {}, {} }
+
+	for _,reads in results do
+
+		Fove.effect(function()
+			local _,result = pcall(derived)
+
+			table.insert(reads, tostring(result))
+		end)
+	end
+
+	failing = true
+	setValue(2)
+	setValue(3)
+
+	for _,reads in results do asserts.eq(table.concat(reads, ","), "1,bad,3") end
+
+	asserts.eq(runs, 3)
+end)
+
+test.case("readers agree on a computed that failed before reading its dependencies", function(asserts)
+
+	local value, setValue = signal(1)
+	local runs = 0
+
+	local derived = computed(function()
+		runs += 1
+		if runs == 2 then error("bad", 0) end
+
+		return math.min(value(), 2)
+	end)
+
+	local fallback = computed(function()
+		local success, result = pcall(derived)
+
+		return if success then result else -1
+	end)
+
+	Fove.effect(function() fallback() end)
+
+	setValue(2)
+
+	asserts.eq(pcall(derived), false)
+	asserts.eq(fallback(), -1)
+
+	setValue(3)
+
+	asserts.eq(derived(), 2)
+	asserts.eq(fallback(), 2)
+	asserts.eq(runs, 3)
+end)
+
+test.case("a read outside an update reports a dependency that failed before reading anything", function(asserts)
+
+	for _,changesOther in { false, true } do
+
+		local value, setValue = signal(1)
+		local other, setOther = signal(1)
+		local runs = 0
+
+		local derived = computed(function()
+			runs += 1
+			if runs == 2 then error("bad", 0) end
+
+			return value()
+		end)
+
+		local reader = computed(function() return other() + derived() end)
+
+		asserts.eq(reader(), 2)
+
+		setValue(2)
+		if changesOther then setOther(2) end
+
+		local success, err = pcall(reader)
+
+		asserts.eq(success, false)
+		asserts.eq(err, "bad")
+		asserts.eq(runs, 2)
+	end
+end)
+
+test.case("an early failure only recovers through dependencies that outlive the failed run", function(asserts)
+
+	for _,createsInside in { false, true } do
+
+		local value, setValue = signal(1)
+		local runs = 0
+
+		local function createChild(): () -> number
+
+			return computed(function() return value() end)
+		end
+
+		local outside = createChild()
+
+		local derived = computed(function()
+			runs += 1
+			if runs == 2 then error("bad", 0) end
+
+			local child = if createsInside then createChild() else outside
+
+			return child()
+		end)
+
+		asserts.eq(derived(), 1)
+
+		setValue(2)
+		asserts.eq(pcall(derived), false)
+
+		setValue(3)
+		asserts.eq(pcall(derived), not createsInside)
+	end
+end)
+
+test.case("an update reports a cleanup left by a run that failed before reading its dependencies", function(asserts)
+
+	local value, setValue = signal(1)
+	local runs = 0
+
+	local derived = computed(function()
+		runs += 1
+
+		if runs == 2 then
+			Fove.onCleanup(function() error("cleanup failed", 0) end)
+			error("bad", 0)
+		end
+
+		return value()
+	end)
+
+	local result = ""
+
+	Fove.effect(function()
+		local _,read = pcall(derived)
+		result = tostring(read)
+	end)
+
+	setValue(2)
+	asserts.eq(result, "bad")
+
+	setValue(3)
+	asserts.eq(result, "cleanup failed")
+	asserts.eq(runs, 2)
+end)
+
+test.case("a failed computed that never had dependencies retries on every read of an update", function(asserts)
+
+	local trigger, setTrigger = signal(1)
+	local runs = 0
+
+	local derived = computed(function(): number
+		runs += 1
+
+		error("bad", 0)
+	end)
+
+	Fove.effect(function()
+		trigger()
+
+		for _=1, 2 do pcall(derived) end
+	end)
+
+	runs = 0
+	setTrigger(2)
+
+	asserts.eq(runs, 2)
+end)
+
 test.case("effects see signals written by a computed during the dependency check", function(asserts)
 
 	local source, setSource = signal(0)

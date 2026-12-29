@@ -61,6 +61,9 @@ local function evaluate(node: ComputedNode): (boolean, unknown)
 
 	restore(previousObserver, previousOwner)
 
+	-- A failure that read nothing keeps the previous dependencies, so a change can still recover it
+	if not success and node.cursor == 0 then node.cursor = #node.dependencies end
+
 	if node.disposed then Graph.detach(node) else finish(node) end
 	if not success then return fail(node, result) end
 	if node.disposed then return fail(node, DISPOSED_READ) end
