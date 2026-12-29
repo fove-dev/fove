@@ -1,5 +1,6 @@
 --!strict
 
+local Scheduler = require(`./scheduler`)
 local Context = require(`./context`)
 local Types = require(`./types`)
 
@@ -70,10 +71,16 @@ function Ownership.dispose(owner: Owner): ()
 	if owner.disposed then return end
 	owner.disposed = true
 
-	local success, err = Ownership.clear(owner)
-	if success then return end
+	if not owner.disposables then return end
 
-	error(err, 0)
+	-- What a cleanup writes must not reach effects that are still waiting to be disposed
+	Scheduler.beginBatch()
+
+	local success, err = Ownership.clear(owner)
+	local flushSuccess, flushErr = Scheduler.endBatch()
+	if success and flushSuccess then return end
+
+	error(if not success then err else flushErr, 0)
 end
 
 function Ownership.run(owner: Owner, callback: ()->()): ()

@@ -6,6 +6,7 @@ local Ownership = require(`../src/core/internal/ownership`)
 
 local signal = Fove.signal
 local effect = Fove.effect
+local mount = Fove.mount
 
 test.case("owners dispose owned effects", function(asserts)
 
@@ -125,5 +126,75 @@ test.case("the first cleanup error is reported, even from a nested cleanup", fun
 
 		asserts.eq(success, false)
 		asserts.eq(err, if outerFails then "outer failed" else "nested failed")
+	end
+end)
+
+test.case("an owned effect never reacts to the cleanups of its owner", function(asserts)
+
+	local value, setValue = signal(0)
+	local runs = 0
+
+	local function component()
+		effect(function() value(); runs += 1 end)
+
+		Fove.onCleanup(function() setValue(value() + 1) end)
+	end
+
+	local stop = effect(component)
+	stop()
+	asserts.eq(runs, 1)
+
+	local root = mount(nil:: any, component)
+	root:destroy()
+	asserts.eq(runs, 2)
+
+	pcall(mount, nil:: any, function() component(); return error("component failed", 0) end)
+	asserts.eq(runs, 3)
+
+	asserts.eq(value(), 3)
+end)
+
+test.case("an outside effect reacts after every cleanup of a disposal", function(asserts)
+
+	local open, setOpen = signal(true)
+	local events: { string } = {}
+
+	local stop = effect(function() if not open() then table.insert(events, "effect") end end)
+
+	local root = mount(nil:: any, function()
+
+		Fove.onCleanup(function() table.insert(events, "last cleanup") end)
+		Fove.onCleanup(function()
+			setOpen(false)
+
+			table.insert(events, "first cleanup")
+		end)
+	end)
+
+	root:destroy()
+	asserts.eq(table.concat(events, ","), "first cleanup,last cleanup,effect")
+
+	stop()
+end)
+
+test.case("a cleanup error is reported before the error of an effect it triggers", function(asserts)
+
+	for _,cleanupFails in { true, false } do
+
+		local open, setOpen = signal(true)
+		local owner = Ownership.create()
+
+		effect(function() if not open() then error("effect failed", 0) end end)
+
+		Ownership.run(owner, function()
+
+			Fove.onCleanup(function() if cleanupFails then error("cleanup failed", 0) end end)
+			Fove.onCleanup(function() setOpen(false) end)
+		end)
+
+		local success, err = pcall(Ownership.dispose, owner)
+
+		asserts.eq(success, false)
+		asserts.eq(err, if cleanupFails then "cleanup failed" else "effect failed")
 	end
 end)

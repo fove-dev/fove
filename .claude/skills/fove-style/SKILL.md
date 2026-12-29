@@ -27,7 +27,7 @@ Follow [AGENTS.md](../../../AGENTS.md) for project scope. Before editing, read t
 ## Contracts to preserve
 
 - Keep `src/core/` independent of Roblox and put Roblox integration in `src/roblox/`. Keep the public API small and distinguish Fove's `camelCase` functions from Roblox properties such as `Parent`.
-- Restore the active observer and owner after protected calls, including on failure. Owner cleanup runs without tracking, in reverse registration order, and continues through the owner's list after an individual cleanup fails. Preserve the first applicable error. If the callback fails and the flush or rollback also fails, propagate the callback's original error.
+- Restore the active observer and owner after protected calls, including on failure. Owner cleanup runs without tracking, in reverse registration order, and continues through the owner's list after an individual cleanup fails. Cleanups must not yield. Disposing an owner runs them in one batch, so effects only react after the last one. Preserve the first applicable error. If the callback fails and the flush or rollback also fails, propagate the callback's original error.
 - Preserve batching, update deduplication, and the distinction between zero return values, one `nil`, and multiple values when the contract depends on it. Keep `nil` positions intact in the return packs of generic helpers such as `untrack`.
 - In `new`, apply other properties before setting `Parent`. Keep the dynamic cast close to the property access that needs it. In `mount`, validate returned instances before parenting them, preserve rollback, and keep roots independent. Handle owned and external instances according to their ownership during cleanup.
 

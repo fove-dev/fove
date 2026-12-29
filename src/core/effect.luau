@@ -95,12 +95,10 @@ local function effect(callback: () -> ()): () -> ()
 
 	local function dispose(): ()
 		if node.disposed then return end
-		node.disposed = true
 
 		Graph.detach(node)
 
-		local success, err = Ownership.clear(node)
-		if not success then error(err, 0) end
+		Ownership.dispose(node)
 	end
 
 	Ownership.register(dispose)
