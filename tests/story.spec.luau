@@ -26,6 +26,7 @@ local function createProps(converted: Values, values: Values)
 
 	local function change(newValues: Values): boolean
 		if listener == nil then return false end
+
 		listener(newValues)
 
 		return true
@@ -49,13 +50,14 @@ test.case("story controls start with the current values and follow updates", fun
 	local seen = {}
 
 	local function component(controls: Values)
+
 		effect(function() table.insert(seen, (controls.text())) end)
 	end
 
 	local result = story (component) { text = "Default" }
 	local unmount = result.render(props)
 
-	change({ text = "Updated" })
+	change { text = "Updated" }
 
 	asserts.eq(table.concat(seen, ","), "Current,Updated")
 
@@ -82,13 +84,14 @@ test.case("changing several controls updates an effect once", function(asserts)
 	local seen = {}
 
 	local function component(controls: Values)
+
 		effect(function() table.insert(seen, controls.x() + controls.y()) end)
 	end
 
 	local result = story (component) { x = 1, y = 1 }
 	local unmount = result.render(props)
 
-	change({ x = 2, y = 3 })
+	change { x = 2, y = 3 }
 
 	asserts.eq(table.concat(seen, ","), "2,5")
 
@@ -102,13 +105,14 @@ test.case("story controls support nested groups", function(asserts)
 	local seen = {}
 
 	local function component(controls: Values)
+
 		effect(function() table.insert(seen, (controls.button.text())) end)
 	end
 
 	local result = story (component) (converted)
 	local unmount = result.render(props)
 
-	change({ button = { text = "Second" } })
+	change { button = { text = "Second" } }
 
 	asserts.eq(table.concat(seen, ","), "First,Second")
 
@@ -133,7 +137,7 @@ test.case("closing a story runs its cleanups and stops listening to the controls
 	unmount()
 
 	asserts.eq(cleanups, 1)
-	asserts.eq(change({ text = "Second" }), false)
+	asserts.eq(change { text = "Second" }, false)
 	asserts.eq(runs, 1)
 end)
 
@@ -210,5 +214,5 @@ test.case("a component that fails to render does not stay subscribed", function(
 
 	asserts.eq(success, false)
 	asserts.eq(err, "render failed")
-	asserts.eq(change({ text = "Second" }), false)
+	asserts.eq(change { text = "Second" }, false)
 end)
