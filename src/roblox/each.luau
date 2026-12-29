@@ -10,12 +10,12 @@ local mount = require(`./mount`)
 
 type Component<T> = (item: () -> T, index: () -> number) -> ...mount.Children?
 type GetKey<T> = (item: T) -> unknown
-type KeySet = { [unknown]: boolean }
+type Indexes = { [unknown]: number }
 
 type Snapshot<T> = {
 	list: { T },
 	keys: { unknown },
-	present: KeySet,
+	indexes: Indexes,
 }
 
 type Entry<T> = {
@@ -26,7 +26,7 @@ type Entry<T> = {
 
 const INVALID_LIST = "each items must return a list without gaps"
 
-local function readKeys<T>(list: { T }, getKey: GetKey<T>?): ({ unknown }, KeySet)
+local function readKeys<T>(list: { T }, getKey: GetKey<T>?): ({ unknown }, Indexes)
 
 	if type(list) ~= 'table' then error(INVALID_LIST, 0) end
 
@@ -34,7 +34,7 @@ local function readKeys<T>(list: { T }, getKey: GetKey<T>?): ({ unknown }, KeySe
 	for _ in list do count += 1 end
 
 	local keys: { unknown } = table.create(count)
-	local present: KeySet = {}
+	local indexes: Indexes = {}
 
 	for index = 1, count do
 
@@ -43,13 +43,13 @@ local function readKeys<T>(list: { T }, getKey: GetKey<T>?): ({ unknown }, KeySe
 
 		local key: unknown = if getKey then getKey(item) else item
 		if key == nil or key ~= key then error("each keys cannot be nil or NaN", 0) end
-		if present[key] then error(`each keys must be unique, but {key} appears more than once`, 0) end
+		if indexes[key] then error(`each keys must be unique, but {key} appears more than once`, 0) end
 
-		present[key] = true
+		indexes[key] = index
 		keys[index] = key
 	end
 
-	return keys, present
+	return keys, indexes
 end
 
 local function each<T>(items: () -> { T }, component: Component<T>, getKey: GetKey<T>?): Children.Dynamic
@@ -69,7 +69,7 @@ local function each<T>(items: () -> { T }, component: Component<T>, getKey: GetK
 			return { root = root, setItem = setItem, setIndex = setIndex }
 		end
 
-		local function removeMissing(present: KeySet): ()
+		local function removeMissing(indexes: Indexes): ()
 			local failed = false
 			local firstError: unknown = nil
 
@@ -77,7 +77,7 @@ local function each<T>(items: () -> { T }, component: Component<T>, getKey: GetK
 
 				local key = keys[position]
 				local entry = entries[key]
-				if entry == nil or present[key] then continue end
+				if entry == nil or indexes[key] then continue end
 
 				entries[key] = nil
 
@@ -93,28 +93,48 @@ local function each<T>(items: () -> { T }, component: Component<T>, getKey: GetK
 			error(firstError, 0)
 		end
 
-		local function reconcile(snapshot: Snapshot<T>): ()
-			local list = snapshot.list
+		-- Cleanups and components can change the list, and creating an item that is already gone could fail for no reason
+		local function removeOutdated(read: () -> Snapshot<T>): Snapshot<T>
+			local snapshot: Snapshot<T>
 
-			removeMissing(snapshot.present)
-			if owner.disposed then return end
+			repeat
+				snapshot = read()
+				removeMissing(snapshot.indexes)
+			until owner.disposed or read() == snapshot
 
+			return snapshot
+		end
+
+		local function reconcile(snapshot: Snapshot<T>, read: () -> Snapshot<T>): ()
 			keys = snapshot.keys
-			for index, key in keys do
 
+			-- Items added meanwhile wait for the next run, where the scheduler can stop an endless update
+			for _,key in keys do
+
+				local index = snapshot.indexes[key]
+				if index == nil then continue end
+
+				local item = snapshot.list[index]
 				local entry = entries[key]
 				if entry then
-					entry.setItem(list[index])
+					entry.setItem(item)
 					entry.setIndex(index)
 					continue
 				end
 
-				local created = create(list[index], index)
+				local created = create(item, index)
 
 				-- The component may have destroyed the root that owns this list
 				if owner.disposed then created.root:destroy(); return end
 
 				entries[key] = created
+
+				if read() == snapshot then continue end
+
+				snapshot = removeOutdated(read)
+				if not owner.disposed then continue end
+
+				return
 			end
 
 			return
@@ -135,16 +155,18 @@ local function each<T>(items: () -> { T }, component: Component<T>, getKey: GetK
 			-- A computed owns the cleanups registered by these callbacks, so their errors reach the effect below
 			local read = computed(function(): Snapshot<T>
 				local list = items()
-				local newKeys, present = untrack(function() return readKeys(list, getKey) end)
+				local newKeys, indexes = untrack(function() return readKeys(list, getKey) end)
 
-				return { list = list, keys = newKeys, present = present }
+				return { list = list, keys = newKeys, indexes = indexes }
 			end)
 
 			effect(function()
 				local success, err = pcall(function()
-					local snapshot = read()
+					local snapshot = removeOutdated(read)
 
-					untrack(function() reconcile(snapshot) end)
+					if owner.disposed then return end
+
+					untrack(function() reconcile(snapshot, read) end)
 				end)
 
 				if success then return end

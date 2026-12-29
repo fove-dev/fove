@@ -498,6 +498,52 @@ test.case("a cleanup that destroys the root stops the update", function(asserts)
 	asserts.eq(created, 1)
 end)
 
+test.case("a cleanup that destroys the root between two creations stops the update", function(asserts)
+
+	local names, setNames = signal { "a" }
+	local created = 0
+	local root: { destroy: (self: any) -> () }? = nil
+
+	local function component(item: () -> string)
+		created += 1
+
+		Fove.onCleanup(function() if root then root:destroy() end end)
+
+		if item() == "b" then setNames { "c" } end
+	end
+
+	root = mount(nil:: any, function() return each(names, component) end)
+
+	setNames { "a", "b", "c" }
+
+	asserts.eq(created, 2)
+end)
+
+test.case("a cleanup that changes the list only creates the final items", function(asserts)
+
+	local names, setNames = signal { "a", "b" }
+	local events: { string } = {}
+
+	local function component(item: () -> string)
+		local name = item()
+		table.insert(events, `+{name}`)
+
+		Fove.onCleanup(function()
+			table.insert(events, `-{name}`)
+
+			if name == "a" then setNames { "d" } end
+			if name == "b" then setNames { "e" } end
+		end)
+	end
+
+	local root = mount(nil:: any, function() return each(names, component) end)
+
+	setNames { "b", "c" }
+	asserts.eq(takeEvents(events), "+a +b -a -b +e")
+
+	root:destroy()
+end)
+
 test.case("a component can change the list while it is created", function(asserts)
 
 	local names, setNames = signal { "a" }
@@ -512,6 +558,45 @@ test.case("a component can change the list while it is created", function(assert
 	end)
 
 	asserts.eq(takeEvents(events), "+a a=1 +b b=1 a=2")
+
+	root:destroy()
+end)
+
+test.case("a component that changes the list only creates the final items", function(asserts)
+
+	local names, setNames = signal { "a", "b", "c" }
+	local events, component = createLog(function(name: string) return name end)
+
+	local root = mount(nil:: any, function()
+		return each(names, function(item, index)
+			component(item, index)
+
+			if item() == "a" then setNames { "c", "d" } end
+		end)
+	end)
+
+	asserts.eq(takeEvents(events), "+a a=1 -a +c c=1 +d d=2")
+
+	root:destroy()
+end)
+
+test.case("components can change a list more often than the update limit", function(asserts)
+
+	local list: { number } = {}
+	for index = 1, 1100 do list[index] = index end
+
+	local items, setItems = signal(list)
+	local created = 0
+
+	local root = mount(nil:: any, function()
+		return each(items, function()
+			created += 1
+
+			setItems(table.clone(items()))
+		end)
+	end)
+
+	asserts.eq(created, 1100)
 
 	root:destroy()
 end)
