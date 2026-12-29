@@ -5,6 +5,7 @@ local Fove = require(`../src`)
 
 local signal = Fove.signal
 local effect = Fove.effect
+local batch = Fove.batch
 local mount = Fove.mount
 local show = Fove.show
 
@@ -76,6 +77,177 @@ test.case("show keeps its component when the condition remains truthy", function
 	asserts.eq(created, 2)
 
 	root:destroy()
+end)
+
+test.case("show gives its component a getter that follows the value", function(asserts)
+
+	local user, setUser = signal({ name = "Fove" }:: { name: string }?)
+	local names = {}
+	local created = 0
+	local conditionRuns = 0
+	local fallbackArguments = -1
+
+	local function condition()
+		conditionRuns += 1
+
+		return user()
+	end
+
+	local function component(item: () -> { name: string })
+		created += 1
+
+		effect(function() table.insert(names, item().name) end)
+	end
+
+	local function fallback(...: unknown)
+
+		fallbackArguments = select("#", ...)
+	end
+
+	local root = mount(nil:: any, function() return show(condition, component, fallback) end)
+
+	setUser { name = "Lute" }
+	setUser { name = "Rojo" }
+
+	asserts.eq(table.concat(names, ","), "Fove,Lute,Rojo")
+	asserts.eq(created, 1)
+	asserts.eq(conditionRuns, 3)
+
+	setUser(nil)
+
+	asserts.eq(#names, 3)
+	asserts.eq(fallbackArguments, 0)
+
+	root:destroy()
+end)
+
+test.case("only nil and false hide the component", function(asserts)
+
+	local value, setValue = signal(0:: any)
+	local created = 0
+	local item: () -> any
+
+	local root = mount(nil:: any, function()
+
+		return show(value, function(getItem) created += 1; item = getItem end)
+	end)
+
+	asserts.eq(item(), 0)
+
+	setValue("")
+
+	asserts.eq(item(), "")
+	asserts.eq(created, 1)
+
+	setValue(false)
+	setValue(nil)
+	setValue(1)
+
+	asserts.eq(item(), 1)
+	asserts.eq(created, 2)
+
+	root:destroy()
+end)
+
+test.case("effects in a shown component run once for each new value", function(asserts)
+
+	local count, setCount = signal(1)
+	local reads = {}
+
+	local function component(item: () -> number)
+
+		effect(function() table.insert(reads, `{count()}:{item()}`) end)
+	end
+
+	local root = mount(nil:: any, function() return show(count, component) end)
+
+	setCount(2)
+
+	asserts.eq(table.concat(reads, ","), "1:1,2:2")
+
+	root:destroy()
+end)
+
+test.case("a component cleanup reads the last value its show observed", function(asserts)
+
+	local selected, setSelected = signal("Sword":: string?)
+	local removed = {}
+
+	local function component(item: () -> string)
+
+		Fove.onCleanup(function() table.insert(removed, item()) end)
+	end
+
+	local root = mount(nil:: any, function() return show(selected, component) end)
+
+	setSelected("Potion")
+
+	batch(function()
+		setSelected("Shield")
+		setSelected(nil)
+	end)
+
+	asserts.eq(table.concat(removed, ","), "Potion")
+
+	setSelected("Bow")
+	root:destroy()
+
+	asserts.eq(table.concat(removed, ","), "Potion,Bow")
+end)
+
+test.case("a component cleanup that changes the condition does not update its getter", function(asserts)
+
+	local function destroyAndSet(newValue: any): string
+		local selected, setSelected = signal("Potion":: any)
+		local reads = {}
+
+		local function component(item: () -> string)
+			effect(function() table.insert(reads, tostring(item())) end)
+
+			Fove.onCleanup(function()
+
+				setSelected(newValue)
+				table.insert(reads, `cleanup {item()}`)
+			end)
+		end
+
+		local root = mount(nil:: any, function() return show(selected, component) end)
+
+		root:destroy()
+
+		return table.concat(reads, ",")
+	end
+
+	asserts.eq(destroyAndSet(nil), "Potion,cleanup Potion")
+	asserts.eq(destroyAndSet(false), "Potion,cleanup Potion")
+	asserts.eq(destroyAndSet("Shield"), "Potion,cleanup Potion")
+end)
+
+test.case("a getter from a removed component keeps its last value after a new mount", function(asserts)
+
+	local selected, setSelected = signal("Sword":: string?)
+	local callbacks: { () -> string } = {}
+
+	local function component(item: () -> string)
+
+		table.insert(callbacks, function() return item() end)
+	end
+
+	local root = mount(nil:: any, function() return show(selected, component) end)
+
+	setSelected("Potion")
+	setSelected(nil)
+	asserts.eq(callbacks[1](), "Potion")
+
+	setSelected("Shield")
+	asserts.eq(callbacks[1](), "Potion")
+	asserts.eq(callbacks[2](), "Shield")
+
+	root:destroy()
+	setSelected("Bow")
+
+	asserts.eq(callbacks[1](), "Potion")
+	asserts.eq(callbacks[2](), "Shield")
 end)
 
 test.case("reads in a shown component do not create it again", function(asserts)

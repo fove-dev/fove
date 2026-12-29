@@ -190,16 +190,11 @@ local function Inventory(controls: { [string]: any })
 		}
 	end
 
-	local function Details()
-		local function describe(): string
-			local item = selectedItem():: Item
-
-			return `{item.name}, {item.amount} left`
-		end
+	local function Details(item: () -> Item)
 
 		return {
 			Label {
-				text = describe,
+				text = function() return `{item().name}, {item().amount} left` end,
 				position = UDim2.fromOffset(0, 292),
 				size = UDim2.new(1, -90, 0, 36),
 				color = TEXT_COLOR,

@@ -205,6 +205,32 @@ case("shown components are disposed when the construction fails", function()
 	assert(created == 1, "the condition should stop")
 end)
 
+case("a Destroying handler reads the last value of its removed component", function()
+
+	local selected, setSelected = signal("Potion":: string?)
+	local target = Instance.new('Folder')
+	local removed: string? = nil
+
+	local function Details(item: () -> string)
+
+		return new 'Folder' {
+			Destroying = function() removed = item() end,
+		}
+	end
+
+	local root = mount(target, function() return show(selected, Details) end)
+
+	setSelected(nil)
+	setSelected("Shield")
+
+	-- With deferred signals, the handler runs after the cleanup
+	task.wait()
+	assert(removed == "Potion", `the handler should read the last value, but read {removed}`)
+
+	root:destroy()
+	target:Destroy()
+end)
+
 case("an update that fails removes only the instances of its show", function()
 
 	local visible, setVisible = signal(true)
