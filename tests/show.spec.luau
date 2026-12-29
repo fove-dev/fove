@@ -436,6 +436,52 @@ test.case("an update that fails disposes everything the show created and keeps t
 	end
 end)
 
+test.case("a component cleanup cannot hide or replace the error of its condition", function(asserts)
+
+	for _,cleanupFails in { false, true } do
+
+		local visible, setVisible = signal(true)
+		local failing = false
+		local created = 0
+
+		local function condition(): boolean
+			local value = visible()
+
+			if failing then
+				failing = false
+				error("condition failed", 0)
+			end
+
+			return value
+		end
+
+		local function component()
+			created += 1
+
+			Fove.onCleanup(function()
+				if cleanupFails then error("cleanup failed", 0) end
+
+				setVisible(true)
+			end)
+		end
+
+		local root = mount(nil:: any, function() return show(condition, component, component) end)
+
+		failing = true
+
+		local success, err = pcall(setVisible, false)
+
+		asserts.eq(success, false)
+		asserts.eq(err, "condition failed")
+
+		setVisible(false)
+
+		asserts.eq(created, 1)
+
+		root:destroy()
+	end
+end)
+
 test.case("a shown component that destroys the root leaves nothing behind", function(asserts)
 
 	local visible, setVisible = signal(false)

@@ -390,6 +390,34 @@ test.case("an update that fails disposes the resources created while reading the
 	end
 end)
 
+test.case("items that fail before reading anything stop their list", function(asserts)
+
+	local items, setItems = signal { "a" }
+	local events, component = createLog(function(item: string) return item end)
+	local reads = 0
+
+	local function getItems(): { string }
+		reads += 1
+		if reads == 2 then error("items failed", 0) end
+
+		return items()
+	end
+
+	local root = mount(nil:: any, function() return each(getItems, component) end)
+
+	local success, err = pcall(setItems, { "b" })
+
+	asserts.eq(success, false)
+	asserts.eq(err, "items failed")
+
+	setItems { "c" }
+
+	asserts.eq(reads, 2)
+	asserts.eq(table.concat(events, ","), "+a,a=1,-a")
+
+	root:destroy()
+end)
+
 test.case("an initial list that fails disposes the whole mount", function(asserts)
 
 	local scenarios = {
