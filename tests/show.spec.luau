@@ -107,7 +107,7 @@ test.case("hidden components never observe the value that hid them", function(as
 
 	local root = mount(nil:: any, function() return show(user, component) end)
 
-	setUser({ name = "Lute" })
+	setUser { name = "Lute" }
 	setUser(nil)
 
 	asserts.eq(table.concat(names, ","), "Fove,Lute")
@@ -187,6 +187,102 @@ test.case("a shown component that fails disposes the mount and preserves the err
 	asserts.eq(success, false)
 	asserts.eq(tostring(err), "component failed")
 	asserts.eq(cleanups, 1)
+end)
+
+test.case("an update that fails disposes everything the show created and keeps the rest of the root", function(asserts)
+
+	local scenarios = {
+		{ failure = "condition", from = true },
+		{ failure = "component", from = false },
+		{ failure = "fallback", from = true },
+		{ failure = "condition cleanup", from = true },
+		{ failure = "component cleanup", from = true },
+		{ failure = "fallback cleanup", from = false },
+	}
+
+	for _,scenario in scenarios do
+
+		local visible, setVisible = signal(scenario.from)
+		local value, setValue = signal(0)
+		local failing = false
+		local alive = 0
+		local conditionRuns = 0
+		local siblingRuns = 0
+
+		local function failAt(source: string)
+
+			if failing and source == scenario.failure then error(`{source} failed`, 0) end
+		end
+
+		local function createResource(name: string)
+			failAt(name)
+			alive += 1
+
+			Fove.onCleanup(function()
+				alive -= 1
+
+				failAt(`{name} cleanup`)
+			end)
+		end
+
+		local function condition(): boolean
+			effect(function() value(); conditionRuns += 1 end)
+
+			createResource("condition")
+
+			return visible()
+		end
+
+		local root = mount(nil:: any, function()
+			effect(function() value(); siblingRuns += 1 end)
+
+			return show(condition, function() createResource("component") end, function() createResource("fallback") end)
+		end)
+
+		asserts.eq(alive, 2)
+
+		failing = true
+
+		local success, err = pcall(setVisible, not scenario.from)
+
+		asserts.eq(success, false)
+		asserts.eq(err, `{scenario.failure} failed`)
+		asserts.eq(alive, 0)
+
+		failing = false
+		conditionRuns = 0
+		siblingRuns = 0
+
+		setValue(1)
+		setVisible(scenario.from)
+
+		asserts.eq(conditionRuns, 0)
+		asserts.eq(siblingRuns, 1)
+		asserts.eq(alive, 0)
+
+		root:destroy()
+	end
+end)
+
+test.case("a shown component that destroys the root leaves nothing behind", function(asserts)
+
+	local visible, setVisible = signal(false)
+	local alive = 0
+	local root: { destroy: (self: any) -> () }? = nil
+
+	local function component()
+		alive += 1
+
+		Fove.onCleanup(function() alive -= 1 end)
+
+		if root then root:destroy() end
+	end
+
+	root = mount(nil:: any, function() return show(visible, component) end)
+
+	setVisible(true)
+
+	asserts.eq(alive, 0)
 end)
 
 test.case("show rejects a condition that is not a function", function(asserts)

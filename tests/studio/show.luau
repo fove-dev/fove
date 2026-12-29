@@ -62,10 +62,12 @@ case("show can be the only child or the result of a mount", function()
 	local target = Instance.new('Folder')
 
 	local function Shop()
+
 		return new 'Folder' { Name = "Shop", children = show(visible, function() return new 'Folder' { Name = "Item" } end) }
 	end
 
 	local function Closed()
+
 		return { new 'Folder' { Name = "Closed" }, new 'Folder' { Name = "Sign" } }
 	end
 
@@ -134,6 +136,7 @@ case("a failed mount keeps the instances attached by another root", function()
 	local inner: { destroy: (self: any) -> () }? = nil
 
 	local function component()
+
 		inner = mount(target, function() return shared end)
 	end
 
@@ -200,6 +203,39 @@ case("shown components are disposed when the construction fails", function()
 	setVisible(false)
 	setVisible(true)
 	assert(created == 1, "the condition should stop")
+end)
+
+case("an update that fails removes only the instances of its show", function()
+
+	local visible, setVisible = signal(true)
+	local target = Instance.new('Folder')
+
+	local function Shop()
+		Fove.onCleanup(function() error("cleanup failed", 0) end)
+
+		return new 'Folder' { Name = "Shop" }
+	end
+
+	local function Closed()
+
+		return new 'Folder' { Name = "Closed" }
+	end
+
+	local root = mount(target, function()
+
+		return { new 'Folder' { Name = "Title" }, show(visible, Shop, Closed) }
+	end)
+
+	local success, err = pcall(setVisible, false)
+
+	assert(not success, "the update should fail")
+	assert(err == "cleanup failed", "the original error should be preserved")
+	assert(getNames(target) == "Title", "only the content of the show should be removed")
+
+	root:destroy()
+	assert(#target:GetChildren() == 0, "the root should still be destroyed")
+
+	target:Destroy()
 end)
 
 return cases
