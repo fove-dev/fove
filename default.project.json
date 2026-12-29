@@ -11,6 +11,9 @@
         },
         "FoveTests": {
           "$path": "tests/studio"
+        },
+        "FoveExamples": {
+          "$path": "examples"
         }
       }
     }
