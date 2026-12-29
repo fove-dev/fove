@@ -10,6 +10,7 @@ local SUITES: { { Case } } = {
 	require(`@self/new`),
 	require(`@self/children`),
 	require(`@self/show`),
+	require(`@self/match`),
 	require(`@self/each`),
 	require(`@self/story`),
 }

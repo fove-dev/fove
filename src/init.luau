@@ -11,6 +11,7 @@ return {
 	mount = require(`@self/roblox/mount`),
 	new = require(`@self/roblox/new`),
 	show = require(`@self/roblox/show`),
+	match = require(`@self/roblox/match`),
 	each = require(`@self/roblox/each`),
 	story = require(`@self/roblox/story`),
 }
