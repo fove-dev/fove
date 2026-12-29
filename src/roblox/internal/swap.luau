@@ -21,8 +21,7 @@ local function swap<T>(target: Instance, source: () -> T, prepare: (value: () ->
 
 	local function update(value: () -> T, getContent: GetContent): ()
 
-		-- The cleanups of the content could hide or replace an error from the source, so it is read first.
-		-- They can also change the source, and a tracked read would create the new content twice
+		-- Read first, so the cleanups below cannot hide its error. Untracked, because they can also change it
 		untrack(value)
 
 		destroyContent()
